@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><link rel="icon" href="/icon.svg"><style>html,body{margin:0;height:100%;background:#3b5f8c;overflow:hidden}#s{position:fixed;inset:-16px}img,canvas{position:absolute;inset:0;width:100%;height:100%}img{object-fit:cover;object-position:69% 62%}.tall img{object-position:50% 30%}</style><div id="s"><img id="i"><canvas id="c"></canvas></div>
+<script type="module">
+// Look-dev. In the console: stage.still(4.7)   stage.still(-1, 'ai')   stage.land()
+import { Stage } from '/src/stage/stage.ts'; import { frameFor } from '/src/stage/view.ts';
+const f = frameFor(innerWidth, innerHeight).file; document.body.className = f; i.src = `/media/deck-${f}-${f === 'wide' ? 2560 : 1500}.webp`; await i.decode().catch(() => {});
+const s = new Stage(c, document.getElementById('s'), { reduced: false, onProgress() {} }); await s.load(); Object.assign(window, { stage: s, ok: true });
+</script>

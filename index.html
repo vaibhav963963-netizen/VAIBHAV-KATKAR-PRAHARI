@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vaibhav Katkar</title>
+    <meta name="description" content="" />
+    <meta property="og:title" content="" />
+    <meta property="og:description" content="" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/media/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0c0f12" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <script>
+      (function (d) {
+        d.classList.add('js');
+        var seen = false;
+        try { seen = !!localStorage.getItem('landing-seen'); } catch (e) {}
+        if (location.pathname === '/' && !location.hash && !seen && !matchMedia('(prefers-reduced-motion: reduce)').matches) { d.classList.add('will-intro'); }
+        else d.classList.add('ready');
+      })(document.documentElement);
+    </script>
+  </head>
+  <body>
+    <div id="root"><!--app--></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
