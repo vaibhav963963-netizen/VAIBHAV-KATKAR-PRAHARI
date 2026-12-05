@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect as layout, useRef } from 'react';
 import { Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { Nav } from '@/components/Nav';
+import { PilotHud } from '@/components/Pilot';
 import { StageHost } from '@/components/StageHost';
 import { ScrollTrigger } from '@/lib/motion';
 import { scrollToY, smoothScroll } from '@/lib/scroll';
@@ -37,6 +38,7 @@ export function App() {
       <Nav />
       <Routes><Route path="/" element={<Home />} /><Route path="/work/:slug" element={<ProjectPage />} /><Route path="*" element={<NotFound />} /></Routes>
       <Scroll />
+      <PilotHud />
     </>
   );
 }

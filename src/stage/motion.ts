@@ -23,6 +23,8 @@ export const POSES = {
   cup: { armR: -30, outR: 34, elbowR: 52, palmR: 78, wristR: -10, curlR: 0.22, spreadR: 1, shrugR: 3, chestYaw: -8, armL: 8, outL: 16, elbowL: 30, curlL: 0.7, slabs: 0.95 },
   // Works: the right hand goes up and out toward the screen his back plates are making
   summon: { armR: -78, outR: 46, elbowR: 22, palmR: -30, wristR: -24, curlR: 0.05, spreadR: 1, shrugR: 8, chestYaw: -12, chestPitch: -2, armL: 8, outL: 17, elbowL: 30, curlL: 0.7, slabs: 1 },
+  // pilot mode, F: forearms up across the chest, armour closed, while his back plates stand round him as a shield
+  guard: { armL: -50, outL: 16, elbowL: 112, armR: -50, outR: 16, elbowR: 112, curlL: 1, curlR: 1, gauntletL: 1.1, gauntletR: 1.1, pauldrons: 1.25, shrugL: 6, shrugR: 6, chestPitch: 5, waistPitch: 3, frown: 0.7, cheeks: 0.6 },
   greet: { armR: -24, outR: 26, elbowR: 86, palmR: 40, wristR: -6, curlR: 0.06, shrugR: 3, chestYaw: 8, hx: 0.05, slabs: 1.06 },
   // the portrait: the arm goes out, palm forward, fingers apart, and it pours out of his hand. Afterwards he offers it to you
   point: { armL: -66, outL: 12, elbowL: 26, palmL: -52, wristL: -56, curlL: 0.04, spreadL: 1, shrugL: 5, chestYaw: 16, chestPitch: 0, armR: 10, outR: 15, elbowR: 30, curlR: 0.75, gauntletL: 1, slabs: 0.85 },

@@ -1,4 +1,5 @@
 import { Director } from '@/components/Director';
+import { PilotButton } from '@/components/Pilot';
 import { profile } from '@/content/profile';
 
 export const Hero = () => (
@@ -13,6 +14,7 @@ export const Hero = () => (
         <a className="link" href={profile.resume.file} download>Download resume</a>
         <a className="link" href="#contact">Contact</a>
       </div>
+      <PilotButton />
     </div>
     <Director />
   </section>
