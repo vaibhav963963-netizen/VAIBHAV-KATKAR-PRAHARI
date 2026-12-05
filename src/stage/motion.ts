@@ -21,6 +21,8 @@ export const POSES = {
   castNear: { armR: -44, outR: 12, elbowR: 48, palmR: -84, wristR: 8, curlR: 0.06, spreadR: 1, shrugR: 5, chestYaw: -6, chestPitch: 4, armL: 10, outL: 14, elbowL: 30, curlL: 0.75, gauntletR: 1, slabs: 0.85 },
   cupNear: { armR: -34, outR: 10, elbowR: 62, palmR: 78, wristR: -8, curlR: 0.22, spreadR: 1, shrugR: 3, chestYaw: -6, armL: 8, outL: 14, elbowL: 30, curlL: 0.7, slabs: 0.85 },
   cup: { armR: -30, outR: 34, elbowR: 52, palmR: 78, wristR: -10, curlR: 0.22, spreadR: 1, shrugR: 3, chestYaw: -8, armL: 8, outL: 16, elbowL: 30, curlL: 0.7, slabs: 0.95 },
+  // Works: the right hand goes up and out toward the screen his back plates are making
+  summon: { armR: -78, outR: 46, elbowR: 22, palmR: -30, wristR: -24, curlR: 0.05, spreadR: 1, shrugR: 8, chestYaw: -12, chestPitch: -2, armL: 8, outL: 17, elbowL: 30, curlL: 0.7, slabs: 1 },
   greet: { armR: -24, outR: 26, elbowR: 86, palmR: 40, wristR: -6, curlR: 0.06, shrugR: 3, chestYaw: 8, hx: 0.05, slabs: 1.06 },
   // the portrait: the arm goes out, palm forward, fingers apart, and it pours out of his hand. Afterwards he offers it to you
   point: { armL: -66, outL: 12, elbowL: 26, palmL: -52, wristL: -56, curlL: 0.04, spreadL: 1, shrugL: 5, chestYaw: 16, chestPitch: 0, armR: 10, outR: 15, elbowR: 30, curlR: 0.75, gauntletL: 1, slabs: 0.85 },
@@ -166,7 +168,7 @@ export class Body {
     p.armL += wave(c * 0.6, 1) * 3; p.armR += wave(c * 0.6, 2) * 3; p.elbowL += wave(c * 0.7, 4) * 5; p.elbowR += wave(c * 0.7, 6) * 5; p.outL += w * 1.5; p.outR -= w * 1.5; p.palmL += wave(c * 0.5, 8) * 6; p.palmR += wave(c * 0.5, 11) * 6;
     if (c > this.fidget.at) { this.fidget.kind = (this.fidget.kind + 1 + Math.floor(Math.random() * 3)) % 4; this.fidget.at = c + 6 + Math.random() * 5; }
     const left = this.fidget.at - c, k = this.fidget.kind; // a couple of seconds of something, then quiet again
-    if (left < 2.2) { if (k === 0) { p.curlR = 0.98; p.elbowR += 14; p.gauntletR = 0.7; } else if (k === 1) { p.shrugL = p.shrugR = 4; p.pauldrons = 1.15; p.chestPitch -= 4; } else if (k === 2) { p.slabs = 0.86; p.slabDrop = 0.06; } else { p.curlL = 0.05; p.wristL = -10; p.gauntletL = 0.6; p.elbowL += 10; } }
+    if (left < 2.2) { if (k === 0) { p.curlR = 0.9; } else if (k === 1) { p.shrugL = p.shrugR = 4; p.pauldrons = 1.15; p.chestPitch -= 4; } else if (k === 2) { p.slabs = 0.86; p.slabDrop = 0.06; } else { p.curlL = 0.9; } } // small things only: no arm comes up, so nothing reads as a wave
   }
   /** Eyes go first, the head follows, the chest last and least. */
   private face(dt: number, c: number, out: Pose, t: number) {

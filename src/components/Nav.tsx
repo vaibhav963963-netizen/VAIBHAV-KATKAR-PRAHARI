@@ -19,7 +19,7 @@ export function Nav() {
       for (const [, s] of items) { const el = document.getElementById(s); if (el && el.getBoundingClientRect().top <= probe) id = s; }
       setNow(id);
       const under = document.elementsFromPoint(innerWidth / 2, 34).map((e) => e.closest<HTMLElement>('[data-tone]')).find(Boolean);
-      setTone((under?.dataset.tone as 'dark' | 'light') ?? 'dark');
+      setTone(under?.closest('.rest') && document.documentElement.classList.contains('chamber') ? 'dark' /* on the frosted glass over the scene */ : (under?.dataset.tone as 'dark' | 'light') ?? 'dark');
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(read); };
     read(); addEventListener('scroll', on, { passive: true }); addEventListener('resize', on);

@@ -9,5 +9,5 @@ import { Skills } from '@/sections/Skills';
 import { Works } from '@/sections/Works';
 
 export const Home = () => (
-  <main id="main"><Hero /><About /><SceneSound /><Skills /><Works /><Earlier /><Experience /><Approach /><Contact /></main>
+  <main id="main"><Hero /><About /><SceneSound /><Skills /><Works /><div className="rest" data-stage="rest"><div className="rest-glass" aria-hidden="true" /><Earlier /><Experience /><Approach /></div><Contact /></main>
 );

@@ -6,7 +6,7 @@ import { Bench, Laser } from './forge';
 import { Guardian, SCALE } from './guardian';
 import light from './light.json';
 import { deckMaterial, depthMaterial, preMaterial, skinMaterial, SUN, u } from './material';
-import { Body, FIST, fly, HIT, SLAM, START, type Cue, type PoseName } from './motion';
+import { Body, FIST, fly, HIT, SLAM, START, YAW, type Cue, type PoseName } from './motion';
 import { MAKERS } from './mechanisms';
 import { Platform, Water, WORKS } from './projects';
 import { letters, Scan, T } from './scan';
@@ -16,7 +16,7 @@ import { Walk } from './walk';
 export interface StageOptions { reduced: boolean; onProgress(f: number): void; onCue?(c: Cue | 'start'): void; onEnd?(): void; /** The laser, with every picture: see beamSound. */ onBeam?(power: number, burning: boolean, made: boolean, palm: boolean): void }
 const { clamp, lerp } = THREE.MathUtils, D = Math.PI / 180;
 /** Where the sections are, in screens scrolled since About stuck to the top. len: About lets go. Skills and Works: where each sticks and lets go. */
-export interface Marks { len: number; skills: [number, number]; works: [number, number] | null }
+export interface Marks { len: number; skills: [number, number]; works: [number, number] | null; /** Earlier to Approach, under the frosted glass: he walks back to the middle of the deck and stays. */ rest?: [number, number] | null }
 
 /** Draws one thing: the machine, over the picture of the deck, at the screen's own resolution. */
 export class Stage {
@@ -64,13 +64,13 @@ export class Stage {
   resize() {
     const b = this.canvas.getBoundingClientRect(), w = this.canvas.clientWidth || b.width, h = this.canvas.clientHeight || b.height; if (!w || !h) return; this.w = w; this.h = h;
     const full = Math.min(devicePixelRatio || 1, 2), most = Math.sqrt(4.2e6 / (w * h)); this.r.setPixelRatio(Math.min(full, most) * this.ratio); this.r.setSize(w, h, false);
-    const c = crop(frameFor(w, h), w, h); this.cam.projectionMatrix.makePerspective(c.x0 * 2, c.x1 * 2, c.y1 * 2, c.y0 * 2, 2, 2400); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
+    Object.assign(this.view, crop(frameFor(w, h), w, h)); this.lensTo(1);
     if (!this.raf && this.g) this.frame(0.001);
   }
   /** Degrees from straight ahead to whatever is under the pointer, seen from his head. */
   private aim() {
     const m = this.mouse; if (!m.on || this.clock - m.t > 5) return null;
-    const c = crop(frameFor(this.w, this.h), this.w, this.h), gap = 14, h = this.g.headWorld, x = CAM[0] + lerp(c.x0, c.x1, m.x / this.w) * gap - h.x, y = CAM[1] + lerp(c.y1, c.y0, m.y / this.h) * gap - h.y, z = CAM[2] - gap - h.z;
+    const c = this.view, gap = 14, h = this.g.headWorld, x = CAM[0] + lerp(c.x0, c.x1, m.x / this.w) * gap - h.x, y = CAM[1] + lerp(c.y1, c.y0, m.y / this.h) * gap - h.y, z = CAM[2] - gap - h.z;
     return this.toward(x, y, z);
   }
   private toward(x: number, y: number, z: number) { return { x: Math.atan2(x, z) / D - this.g.turn.y / D, y: -Math.atan2(y, Math.hypot(x, z)) / D }; }
@@ -101,26 +101,46 @@ export class Stage {
   private bench() {
     const c = crop(frameFor(this.w, this.h), this.w, this.h), far = CAM[2], tall = frameFor(this.w, this.h).file === 'tall', px = (f: number, z = 0) => CAM[0] + lerp(c.x0, c.x1, f) * (far - z), py = (f: number, z: number) => CAM[1] + lerp(c.y1, c.y0, f) * (far - z), wide = c.x1 - c.x0, high = c.y1 - c.y0;
     if (tall) { const z = 7.5, s = Math.min(wide * 0.34, high * 0.2) * (far - z) / 3; return { near: true, sx: px(0.62), sy: -14, mx: px(0.3, z), my: py(0.5, z), mz: z, ms: s, wx: px(0.53), wy: 14, ox: px(0.5, 7.6), oz: 7.6, os: Math.min(wide * 0.25, high * 0.08) * (far - 7.6) }; }
-    const z = 3, text = Math.min(0.42, 620 / this.w), s = Math.min(0.116 * wide, 0.19 * high) * (far - z) / 1.5; return { near: false, sx: px(Math.max(0.81, 1 - 5.9 / (wide * far))), sy: -18, mx: px(lerp(text, 0.81, Math.min(0.27, 0.205 + 0.15 * Math.max(0, this.w / this.h - 1.33))), z), my: py(0.36, z), mz: z, ms: s * 0.94, wx: px(Math.min(0.5, 0.35 + 0.085 * (this.w / this.h))), wy: -20, ox: px(0.205, 3.2), oz: 3.2, os: Math.min(wide * 0.098, high * 0.172) * (far - 3.2) };
+    const z = 3, text = Math.min(0.42, 620 / this.w), s = Math.min(0.116 * wide, 0.19 * high) * (far - z) / 1.5, sx = px(Math.max(0.81, 1 - 5.9 / (wide * far))); return { near: false, sx, sy: -18, mx: px(lerp(text, 0.81, Math.min(0.27, 0.205 + 0.15 * Math.max(0, this.w / this.h - 1.33))), z), my: py(0.36, z), mz: z, ms: s * 0.94, wx: sx, wy: -34, /* in Works he stays at the side and presents the picture */ ox: px(0.205, 3.2), oz: 3.2, os: Math.min(wide * 0.098, high * 0.172) * (far - 3.2) };
   }
   private direct(dt: number) {
     const b = this.body, w = this.walk, q = this.scan, p = this.place(), m = this.marks, L = m.len, M = THREE.MathUtils.mapLinear, f = this.bench(), [s0, s1] = m.skills, W = m.works, still = this.opt.reduced;
-    w.route([[p.x, p.yaw], [f.sx, f.sy], [f.wx, f.wy]]); w.onStep = (i) => { const v = new THREE.Vector3(); this.g.joints[i ? 'footR' : 'footL'].getWorldPosition(v); this.fx.scuff(v); };
+    w.route([[p.x, p.yaw], [f.sx, f.sy], [f.wx, f.wy], [0, YAW]]); w.onStep = (i) => { const v = new THREE.Vector3(); this.g.joints[i ? 'footR' : 'footL'].getWorldPosition(v); this.fx.scuff(v); };
     // he walks while one section gives way to the next, so he is in place when it sticks
-    const legs: [number, number][] = [[-0.94, -0.06], [L - 0.02, L + 0.92]]; if (W) legs.push([s1 + 0.04, W[0] - 0.04]); const A = legs[0], over = W ? W[1] + 1.02 : s1 + 1.02; let to = clamp(this.raw, -2, over + 1);
+    const legs: [number, number][] = [[-0.94, -0.06], [L - 0.02, L + 0.92]]; if (W) legs.push([s1 + 0.04, W[0] - 0.04]); if (W && m.rest) legs.push([W[1] + 0.05, W[1] + 0.95]); const A = legs[0], over = W ? (m.rest ? m.rest[1] + 1.5 : W[1] + 1.02) : s1 + 1.02; let to = clamp(this.raw, -2, over + 1);
     if (this.clock - this.still0 > 0.14) legs.forEach(([a, e], i) => { if (to > a && to < e) to = lerp(a, e, w.rest(i, (to - a) / (e - a), this.way)); });
     if (!still) { const d = to - this.y, most = dt * Math.max(4.5, Math.abs(d) * 6); this.y += clamp(d * (1 - Math.exp(-dt * 9)), -most, most); } const y = this.y, away = y > over;
     let leg = 0; legs.forEach(([a], i) => { if (y > a) leg = i; }); w.show(away ? 0 : leg, away ? 0 : (y - legs[leg][0]) / (legs[leg][1] - legs[leg][0]), dt);
     const map: [number, number][] = [[-0.12, 0], [0.06, T.a], [0.72, T.whole], [1.0, T.morph], [1.45, T.end]]; let k = y >= 1.45 ? T.end : 0; for (let i = 1; i < map.length; i++) if (y >= map[i - 1][0] && y < map[i][0]) k = M(y, map[i - 1][0], map[i][0], map[i - 1][1], map[i][1]); q.s = k; q.at.set(p.hx, p.hy, p.hz); q.tall = p.size;
-    const inSkills = y > s0 - 0.3 && y < s1 + 0.04, inWorks = !!W && y > W[0] - 0.14 && !away; this.on = { skills: inSkills, works: inWorks };
-    b.pose = inSkills ? (f.near ? 'forgeNear' : 'forge') : inWorks ? (this.works.at === 4 && this.shown === 4 ? (f.near ? 'cupNear' : 'cup') : f.near ? 'castNear' : 'cast') : y < A[0] || away ? this.base : k <= 0.02 || leg > 0 ? 'home' : k > T.whole - 0.3 ? (p.near ? 'offerNear' : 'offer') : p.near ? 'pointNear' : 'point'; b.feet = w.exact; b.sway = w.sway; b.bob = w.bob;
-    if (q.needsAim) { const pts = this.words ? letters(this.words) : [], c = crop(frameFor(this.w, this.h), this.w, this.h), r = this.canvas.getBoundingClientRect(), z = 2, f = new Float32Array(pts.length * 3); pts.forEach(([x, v], i) => f.set([CAM[0] + lerp(c.x0, c.x1, (x - r.left) / this.w) * (CAM[2] - z), CAM[1] + lerp(c.y1, c.y0, (v - r.top) / this.h) * (CAM[2] - z), z], i * 3)); if (pts.length) q.aim(f); }
+    const inSkills = y > s0 - 0.3 && y < s1 + 0.04, inWorks = !!W && y > W[0] - 0.14 && y < W[1] + 0.06 && !away; this.on = { skills: inSkills, works: inWorks };
+    b.pose = inSkills ? (f.near ? 'forgeNear' : 'forge') : inWorks ? (this.summon ? 'summon' : 'home') /* the hand goes up while his plates fly, then he stands at ease beside the screen */ : y < A[0] || away ? this.base : k <= 0.02 || leg > 0 ? 'home' : k > T.whole - 0.3 ? (p.near ? 'offerNear' : 'offer') : p.near ? 'pointNear' : 'point'; b.feet = w.exact; b.sway = w.sway; b.bob = w.bob;
+    if (q.needsAim) { const pts = this.words ? letters(this.words) : [], c = this.view, r = this.canvas.getBoundingClientRect(), z = 2, f = new Float32Array(pts.length * 3); pts.forEach(([x, v], i) => f.set([CAM[0] + lerp(c.x0, c.x1, (x - r.left) / this.w) * (CAM[2] - z), CAM[1] + lerp(c.y1, c.y0, (v - r.top) / this.h) * (CAM[2] - z), z], i * 3)); if (pts.length) q.aim(f); }
     const told = k > T.done - 0.55; if (told !== this.told) { this.told = told; this.onProfile(told); }
     const g = this.g; g.tool = still ? +inSkills : clamp(g.tool + (inSkills ? dt / 1.1 : -dt / 0.5), 0, 1);
     // machines are made ready one at a time while nothing moves, so that none of them costs a frame later
-    if (!still && this.clock > this.ready && y > -1.5 && Math.abs(to - y) < 0.01) { this.ready = this.clock + 0.5; if (!this.skills.prepare() && W && this.y > L) this.works.prepare(); }
+    if (!still && this.clock > this.ready && y > -1.5 && Math.abs(to - y) < 0.01) { this.ready = this.clock + 0.5; this.skills.prepare(); } // the project objects are no longer made: Works shows real pictures
   }
   private ready = 3;
+  /** Works: the six plates of his back leave him one after another, swing round, and stand side by side as the screen the
+      project picture appears on. Left plates come in from the right of the screen, right ones from the left. When Works ends they go home. */
+  private sc = { t: 0, x: 0, y: 0, w: 0, h: 0, up: false }; private summon = false; private shot: Element | null = null;
+  private screen(dt: number) {
+    const g = this.g, P = g.panel, s = this.sc, el = this.on.works ? (this.shot?.isConnected && this.shot.closest('.piece.now') ? this.shot : (this.shot = document.querySelector('.works .piece.now .frame-in'))) : null;
+    const r = el?.getBoundingClientRect(), want = r && r.width > 0 && r.bottom > 0 && r.top < this.h ? 1 : 0;
+    s.t = this.opt.reduced ? want : clamp(s.t + (want ? dt / 2.1 : -dt / 1.5), 0, 1); this.summon = Math.abs(want - s.t) > 0.002 && !!want;
+    const up = s.t > 0.985; if (up !== s.up) { s.up = up; document.documentElement.classList.toggle('screen-up', up); }
+    if (r && want) { const pad = Math.max(14, r.width * 0.035), cv = this.canvas.getBoundingClientRect() /* the canvas bleeds past the window for the landing's shake */, x = r.left - cv.left - pad, y = r.top - cv.top - pad, w = r.width + pad * 2, h = r.height + pad * 2, k = s.w ? 1 - Math.exp(-dt * 7) : 1; s.x += (x - s.x) * k; s.y += (y - s.y) * k; s.w += (w - s.w) * k; s.h += (h - s.h) * k; }
+    if (!s.t) { P.k.fill(0); return; }
+    const v = this.view, z = 4.5, gap = CAM[2] - z, cw = (s.w / 6 / this.w) * (v.x1 - v.x0) * gap, ch = (s.h / this.h) * (v.y1 - v.y0) * gap, cy = CAM[1] + lerp(v.y1, v.y0, (s.y + s.h / 2) / this.h) * gap;
+    const rank = [5, 3, 1, 4, 2, 0], q = new THREE.Quaternion(), m = new THREE.Vector3(), o = new THREE.Vector3(); // outer plates first, from both sides at once
+    for (let n = 0; n < 6; n++) {
+      const i = n % 3, left = n >= 3, col = left ? 2 - i : 3 + i, b = g.slabBox(n), cx = CAM[0] + lerp(v.x0, v.x1, (s.x + (col + 0.5) * s.w / 6) / this.w) * gap;
+      P.k[n] = clamp(s.t * 1.95 - 0.35 - rank[n] * 0.12, 0, 1);
+      m.set((left ? -1 : 1) * (cw * 0.9) / b.s.x, ch / b.s.y, SCALE); const at = new THREE.Vector3(cx, cy, z); q.identity(); // parallel to the picture plane, so the screen lands exactly on the frame
+      o.copy(b.c).multiply(m).applyQuaternion(q); P.to[n].compose(at.sub(o), q, m);
+      P.via[n].set(cx + (left ? -1 : 1) * (4 + cw * 3), cy + 1.6, z + 2.5);
+    }
+  }
   /** After he has moved: the light, and what it makes. */
   private make(dt: number) {
     const f = this.bench(), J = this.g.joints, l = this.laser, t = this.clock, P = this.plat, still = this.opt.reduced, tilt = this.mouse.on ? (this.mouse.x / this.w - 0.5) * 0.5 : 0; let beam = 0;
@@ -128,7 +148,7 @@ export class Stage {
     if (m) { m.group.position.set(f.mx, f.my + Math.sin(t * 0.7) * 0.06, f.mz); m.group.scale.setScalar(f.ms); m.group.rotation.set(0.14, -0.28 + Math.sin(t * 0.35) * 0.16 + tilt, 0); m.group.updateMatrixWorld(); if (a) { beam = 1; m.focus(l.to); } }
     if (this.on.skills) J.lens.localToWorld(l.from.set(0, -0.17, 0));
     // the deck: first the circle, then it opens, then things come out of the light above it
-    P.at.set(f.ox, 0, f.oz); P.r = f.os * 1.42; const on = this.on.works, w0 = P.ring; P.ring = clamp(P.ring + (on ? dt / 1.15 : P.open > 0 ? 0 : -dt / 0.4), 0, 1); const o0 = P.open; P.open = clamp(P.open + (on && P.ring >= 1 ? dt / 0.95 : -dt / 0.45), 0, 1); if (!o0 && P.open > 0) this.trauma = Math.max(this.trauma, 0.34); P.update(dt);
+    P.at.set(f.ox, 0, f.oz); P.r = f.os * 1.42; const on = false as boolean, /* the projects are real pictures in the page now (Works.tsx): no hatch, no made objects */ w0 = P.ring; P.ring = clamp(P.ring + (on ? dt / 1.15 : P.open > 0 ? 0 : -dt / 0.4), 0, 1); const o0 = P.open; P.open = clamp(P.open + (on && P.ring >= 1 ? dt / 0.95 : -dt / 0.45), 0, 1); if (!o0 && P.open > 0) this.trauma = Math.max(this.trauma, 0.34); P.update(dt);
     const c = this.works.step(on && P.open > 0.8 ? this.shown : -1, dt, this.heat, still), o = this.works.now, wet = o instanceof Water;
     if (on) J.handR.localToWorld(l.from.set(-0.2, -0.4, -0.02));
     if (o) {
@@ -143,7 +163,7 @@ export class Stage {
     this.zoom = clamp(this.zoom + (this.zooming ? dt / 0.72 : -1), 0, 1);
   }
   private gaze() {
-    const h = this.g.headWorld, k = this.scan.s, q = this.scan, c = crop(frameFor(this.w, this.h), this.w, this.h), m = this.mouse, gap = CAM[2] - q.at.z;
+    const h = this.g.headWorld, k = this.scan.s, q = this.scan, c = this.view, m = this.mouse, gap = CAM[2] - q.at.z;
     q.touch.set(CAM[0] + lerp(c.x0, c.x1, (m.x + 16) / this.w) * gap, CAM[1] + lerp(c.y1, c.y0, (m.y + 16) / this.h) * gap, q.at.z); q.touching = m.on && this.clock - m.t < 2.5 && k > T.whole - 0.3 && k < T.morph + 0.2;
     const f = this.bench(), made = this.on.skills ? this.skills.now : this.on.works ? this.works.now : null, busy = this.laser.power > 0.1;
     if ((this.on.skills || this.on.works) && (busy || (made && made.b < 1))) { const l = this.laser.to; return this.toward(lerp(l.x, this.on.skills ? f.mx : f.ox, 0.5) - h.x, l.y - h.y, l.z - h.z); } // his eyes are on the work
@@ -169,7 +189,7 @@ export class Stage {
   /** One step of the world and one picture of it. */
   frame(dt: number) {
     const g = this.g, b = this.body; if (!g) return; this.clock += dt; b.onCue = this.cue; b.onEnd = () => this.opt.onEnd?.();
-    if (b.t < 0) this.direct(dt); b.look = b.t >= 0 ? (b.t < FIST ? null : this.aim()) : this.gaze(); b.update(Math.max(dt, 1e-4), g.pose, g.fingers);
+    if (b.t < 0) { this.direct(dt); this.screen(dt); } b.look = b.t >= 0 ? (b.t < FIST ? null : this.aim()) : this.gaze(); b.update(Math.max(dt, 1e-4), g.pose, g.fingers);
     const [x, y, z, pitch, yaw, roll, jet] = b.t >= 0 ? fly(b.t) : [this.walk.x, 0, 0, 0, this.walk.yaw, 0, 0]; g.at.set(x, y, z); g.turn.set(pitch * D, yaw * D, roll * D);
     u.uGaze.value.copy(b.eyes); 
     g.apply(this.clock, dt);
@@ -178,11 +198,23 @@ export class Stage {
       if (i < 2) n.p.set(0, -2.1, -0.64); else if (i < 4) n.p.set(0.25 * s, -0.2, -0.55); else n.p.set(-0.12, -0.42, 0);
       j.localToWorld(n.p); if (i < 4) n.d.set(0, -1, 0).transformDirection(j.matrixWorld); else n.d.set(0.16 * s, -1, 0.05).normalize(); n.s = i < 2 ? 0.75 : i < 4 ? 0.95 : 0.5 * clamp((SLAM - b.t) * 9, 0, 1);
     }
-    this.fx.flight(dt, b.t >= 0 ? jet * clamp((HIT + 0.15 - b.t) * 5, 0, 1) : 0, this.nozzles, g.at); this.fx.update(dt); this.lens.set(-0.2, -0.4, -0.02); J.handL.localToWorld(this.lens); { const v = crop(frameFor(this.w, this.h), this.w, this.h); this.scan.update(dt, this.lens, this.canvas.height / (v.y1 - v.y0)); }
-    this.make(dt); this.shadow(); const r = this.r; r.setRenderTarget(null); r.clear(); r.render(this.scene, this.cam); r.info.reset();
+    this.fx.flight(dt, b.t >= 0 ? jet * clamp((HIT + 0.15 - b.t) * 5, 0, 1) : 0, this.nozzles, g.at); this.fx.update(dt); this.lens.set(-0.2, -0.4, -0.02); J.handL.localToWorld(this.lens); { const v = this.view; this.scan.update(dt, this.lens, this.canvas.height / (v.y1 - v.y0)); }
+    this.make(dt); this.camera(); this.shadow(); const r = this.r; r.setRenderTarget(null); r.clear(); r.render(this.scene, this.cam); r.info.reset();
     // the blow moves picture and machine together, so they can never slide apart
     this.trauma = Math.max(0, this.trauma - dt * 1.25); const k = this.trauma ** 2, t = this.clock;
     const closer = this.zoom * this.zoom * 0.5; this.shell.style.transform = k > 0.002 || closer > 0 ? `translate3d(${(Math.sin(t * 71) + Math.sin(t * 43 + 1)) * k * 5}px, ${(Math.sin(t * 83 + 2) + Math.sin(t * 57)) * k * 8}px, 0) scale(${1 + k * 0.016 + closer})` : '';
+  }
+  /** The live lens: a window inside the picture's own view. Zooming and panning inside it stays true to the ray-traced deck, so he never slides on it. */
+  private view = { x0: -1, x1: 1, y0: -1, y1: 1 }; private blur = -1;
+  private img: HTMLImageElement | null = null;
+  /** One steady view, the picture's own: he is always fully in frame. (Directed zooms were tried and dropped, 5 December 2026.) */
+  private camera() { const c = crop(frameFor(this.w, this.h), this.w, this.h), v = this.view; if (v.x0 !== c.x0 || v.x1 !== c.x1 || v.y0 !== c.y0 || v.y1 !== c.y1 || this.blur !== 0) { Object.assign(v, c); this.blur = 0; this.lensTo(1, c); } }
+  /** Puts the lens window into the 3D camera and moves the deck picture to match. */
+  private lensTo(z: number, c = crop(frameFor(this.w, this.h), this.w, this.h)) {
+    const v = this.view; this.cam.projectionMatrix.makePerspective(v.x0 * 2, v.x1 * 2, v.y1 * 2, v.y0 * 2, 2, 2400); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
+    const img = this.img ??= this.shell.querySelector('img'); if (!img) return;
+    const a = ((v.x0 - c.x0) / (c.x1 - c.x0)) * this.w * z, e = ((c.y1 - v.y1) / (c.y1 - c.y0)) * this.h * z, bl = Math.max(0, this.blur);
+    img.style.transform = z > 1.0005 ? `translate3d(${(-a).toFixed(2)}px, ${(-e).toFixed(2)}px, 0) scale(${z.toFixed(5)})` : ''; img.style.filter = bl > 0.15 ? `blur(${bl.toFixed(1)}px)` : '';
   }
   private shadow() {
     const g = this.g, c = this.sun, t = g.at, y = t.y + 6.8; c.position.set(t.x + SUN.x * 40, y + SUN.y * 40, t.z + SUN.z * 40); c.lookAt(t.x, y, t.z); c.updateMatrixWorld(); c.updateProjectionMatrix();

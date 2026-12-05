@@ -11,9 +11,10 @@ export function Contact() {
     setTimeout(() => setSaid(''), 2600);
   };
   return (
-    <section id="contact" ref={ref} className="contact" data-stage="greet" data-tone="dark">
+    <section id="contact" ref={ref} className="contact" data-stage="home" data-tone="dark">
       <div className="contact-shade" />
       <div className="contact-in">
+        <p className="kicker" aria-hidden="true">Contact <i>//</i> Say hello</p>
         <Lines>{['Let’s build', 'something', 'meaningful.']}</Lines>
         <div className="reach">
           <p className="mail"><a href={`mailto:${profile.email}`}>{profile.email}</a><button type="button" onClick={copy}>Copy address</button><span role="status">{said}</span></p>

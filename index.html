@@ -18,7 +18,7 @@
         var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (!calm && window.WebGL2RenderingContext) d.classList.add('chamber');
         var seen = false;
-        try { seen = !!localStorage.getItem('landing-seen'); } catch (e) {}
+        try { seen = !!sessionStorage.getItem('landing-seen'); } catch (e) {}
         if (location.pathname === '/' && !location.hash && !seen && !calm) { d.classList.add('will-intro'); }
         else d.classList.add('ready');
       })(document.documentElement);

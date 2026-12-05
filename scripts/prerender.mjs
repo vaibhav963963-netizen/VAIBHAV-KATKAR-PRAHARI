@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { render, routes, metaFor } from '../dist-ssr/entry-server.js';
 
 const tpl = await readFile('dist/index.html', 'utf8');
-const font = (await readdir('dist/assets')).find((f) => f.startsWith('sofia'));
+const font = (await readdir('dist/assets')).find((f) => f.startsWith('bebas-neue-latin-400'));
 const preload = `<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 for (const url of [...routes, '/404']) {

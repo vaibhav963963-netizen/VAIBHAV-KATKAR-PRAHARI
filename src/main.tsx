@@ -1,5 +1,7 @@
-import '@fontsource-variable/instrument-sans/wght.css';
-import '@fontsource-variable/sofia-sans-extra-condensed/wght.css';
+import '@fontsource/bebas-neue/400.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import '@fontsource-variable/dm-sans/wght.css';
 import './styles/base.css';
 import './styles/sections.css';
 import './styles/projects.css';

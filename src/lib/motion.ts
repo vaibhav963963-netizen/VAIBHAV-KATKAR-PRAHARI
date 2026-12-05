@@ -25,7 +25,13 @@ export function rise(lines: HTMLElement[], trigger: Element, start = 'top 80%') 
 export function pinned(within: HTMLElement, onUpdate: (p: number) => void) {
   const host = within.closest<HTMLElement>('.demo') ?? within, area = host.querySelector<HTMLElement>('.set') ?? host;
   const stick = () => [...host.querySelectorAll<HTMLElement>('.pin, .skills-pin, .film, .phone-stage, .cinema, .fan')].find((e) => getComputedStyle(e).position === 'sticky') ?? host;
-  const start = () => stick().getBoundingClientRect().top + scrollY;
+  /** Where the pinned part sits unstuck. A stuck element reports the window's top, so arriving mid-section (Back, a reload) would shift every step.
+      Read from its parent and the sibling before it, which never stick, and without touching its style (that would move the scroll). */
+  const start = () => {
+    const s = stick(); if (s === host) return host.getBoundingClientRect().top + scrollY;
+    const up = s.parentElement!, prev = s.previousElementSibling, cs = getComputedStyle(s), above = prev ? prev.getBoundingClientRect().bottom : up.getBoundingClientRect().top + parseFloat(getComputedStyle(up).paddingTop);
+    return above + parseFloat(cs.marginTop) + scrollY;
+  };
   return ScrollTrigger.create({ trigger: host, start, end: () => Math.max(start() + 1, area.getBoundingClientRect().bottom + scrollY - innerHeight), scrub: true, invalidateOnRefresh: true, onUpdate: (s) => onUpdate(s.progress), onRefresh: (s) => onUpdate(s.progress) });
 }
 

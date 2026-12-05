@@ -31,7 +31,7 @@ export function Skills() {
       <div className="skills-pin">
         <div className="skills-shade" />
         <div className="skills-in">
-          <h2 className="display small">What I build with</h2>
+          <h2 className="kicker">Skills <i aria-hidden="true">//</i> Tech stack</h2>
           <div className="skills-tabs" role="tablist" aria-label="Technology groups" aria-orientation="vertical" onKeyDown={(e) => { const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (d) { e.preventDefault(); const i = (Math.max(0, at - 1) + d + N) % N; go(i); (e.currentTarget.children[i] as HTMLElement).focus({ preventScroll: true }); } }}>
             {groups.map((x, i) => <button key={x.id} id={`tab-${x.id}`} type="button" role="tab" aria-selected={at === i + 1} aria-controls="skill-panel" tabIndex={at === i + 1 || (!at && !i) ? 0 : -1} onClick={() => go(i)}>{x.name}</button>)}
           </div>
@@ -39,8 +39,8 @@ export function Skills() {
             {g ? (
               <div key={g.id} className="swap">
                 <p className="skills-line">{g.line}</p>
-                <dl>{g.tech.map(([t, u], i) => <div key={t} onPointerEnter={() => stage?.point(i + 1)} onPointerLeave={() => stage?.point(0)}><dt>{t}</dt><dd>{u}</dd></div>)}</dl>
-                <p className="skills-used">Used in {g.used.map(([l, h], i) => <span key={h}>{i > 0 && (i === g.used.length - 1 ? ' and ' : ', ')}<Link to={h}>{l}</Link></span>)}</p>
+                <dl>{g.tech.map(([t, u], i) => <div key={t} onPointerEnter={() => stage?.point(i + 1)} onPointerLeave={() => stage?.point(0)}><dt><span className="ico" aria-hidden="true">{t.replace(/[^A-Za-z0-9]/g, '').slice(0, 2)}</span>{t}</dt><dd>{u}</dd></div>)}</dl>
+                <p className="skills-used"><i className="dot" aria-hidden="true" />Used in {g.used.map(([l, h], i) => <span key={h}>{i > 0 && (i === g.used.length - 1 ? ' and ' : ', ')}<Link to={h}>{l}</Link></span>)}</p>
               </div>
             ) : <p className="skills-line swap">Six groups, each with the work that used it. Nothing is listed that I cannot explain.</p>}
           </div>

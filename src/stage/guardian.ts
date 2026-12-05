@@ -70,6 +70,27 @@ export class Guardian {
   /** 0 a hand, 1 the engraving tool. */ tool = 0; /** The laser is on. */ hot = 0; private spin = 0;
   private sp = { slabPitch: spring(1.5, 0.28), slabY: spring(3.1, 0.22), pad: spring(4.2, 0.24), skirtL: spring(1.9, 0.3), skirtR: spring(1.9, 0.3), nod: spring(2.4, 0.42), sway: spring(1.3, 0.35) };
   private was = V(); private vel = V(); private acc = V(); private cold = true;
+  /** The six plates of the back, lifted off to make one screen (Works). 0-2 are slab0L-2L, 3-5 slab0R-2R. k: 0 on his back, 1 in place.
+      to: where each one goes, as a world matrix; via: the point its flight curves round, so each comes in from its own side. */
+  readonly panel = { k: new Float32Array(6), to: Array.from({ length: 6 }, () => new THREE.Matrix4()), via: Array.from({ length: 6 }, () => V()) };
+  private boxes: { c: THREE.Vector3; s: THREE.Vector3 }[] = [];
+  /** The plate's own size and middle, in its joint's space. */
+  slabBox(n: number) {
+    if (!this.boxes[n]) { const b = new THREE.Box3(); for (const { g } of this.joints[`slab${n % 3}${n < 3 ? 'L' : 'R'}`].userData.geo as { g: THREE.BufferGeometry }[]) { g.computeBoundingBox(); b.union(g.boundingBox!); } this.boxes[n] = { c: b.getCenter(V()), s: b.getSize(V()) }; }
+    return this.boxes[n];
+  }
+  private a0 = V(); private a1 = V(); private s0 = V(); private s1 = V(); private q0 = Q(); private q1b = Q(); private qr = Q(); private mid = V();
+  /** Moves each lifted plate from where his back holds it to its place in the screen, along a curve, turning as it goes. */
+  private lift() {
+    const P = this.panel;
+    for (let n = 0; n < 6; n++) {
+      const k = P.k[n]; if (k <= 0) continue; const j = this.joints[`slab${n % 3}${n < 3 ? 'L' : 'R'}`], e = k * k * k * (k * (k * 6 - 15) + 10), f = 1 - e;
+      j.matrixWorld.decompose(this.a0, this.q0, this.s0); P.to[n].decompose(this.a1, this.q1b, this.s1);
+      this.mid.copy(this.a0).multiplyScalar(f * f).addScaledVector(P.via[n], 2 * f * e).addScaledVector(this.a1, e * e);
+      this.q0.slerp(this.q1b, e).premultiply(this.qr.setFromAxisAngle(tmp.set(0, 0, 1), Math.sin(e * Math.PI) * (n < 3 ? -0.5 : 0.5)));
+      j.matrixWorld.compose(this.mid, this.q0, this.s0.lerp(this.s1, e));
+    }
+  }
 
   constructor(scene: THREE.Object3D, skin: THREE.Material, depth: THREE.Material) {
     scene.updateMatrixWorld(true);
@@ -240,7 +261,7 @@ export class Guardian {
     // ---- what the rest of the scene needs to know ----
     const c = h.pelvis.y; // turn about the hips
     this.root.matrix.makeRotationFromEuler(this.turn); tmp.set(0, -c, 0).applyMatrix4(this.root.matrix); this.root.matrix.setPosition(tmp.x * SCALE + this.at.x, (tmp.y + c) * SCALE + this.at.y, tmp.z * SCALE + this.at.z).scale(tmp2.setScalar(SCALE));
-    this.root.updateMatrixWorld(true);
+    this.root.updateMatrixWorld(true); this.lift();
     for (let i = 0, k = 0; i < this.bones.length; i++) { const e = this.bones[i].matrixWorld.elements, r = this.rows; for (let j = 0; j < 3; j++) { r[k++] = e[j]; r[k++] = e[4 + j]; r[k++] = e[8 + j]; r[k++] = e[12 + j]; } }
     this.tex.needsUpdate = true;
     const W = (n: string, y = 0) => J[n].localToWorld(tmp.set(0, y, 0));

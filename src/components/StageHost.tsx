@@ -6,7 +6,7 @@ import { beamSound, cueSound, setSound, stopLanding } from '@/lib/sound';
 import { getStage, setStage, useStage } from '@/lib/stageStore';
 
 const root = () => document.documentElement, SEEN = 'landing-seen';
-const remember = () => { try { localStorage.setItem(SEEN, '1'); } catch { /* private mode */ } };
+const remember = () => { try { sessionStorage.setItem(SEEN, '1'); } /* once per visit: a new visit lands again */ catch { /* private mode */ } };
 /** index.html adds `will-intro` before first paint on a first visit. `acting` hides the hero copy while he lands. */
 const reveal = () => { root().classList.remove('will-intro', 'acting'); root().classList.add('ready'); };
 
@@ -53,7 +53,7 @@ export function StageHost({ active }: { active: boolean }) {
     const els = [...document.querySelectorAll<HTMLElement>('[data-stage]')].filter((e) => e.dataset.stage !== 'works' || root().classList.contains('chamber')), on = new Set<Element>(), reduced = reducedMotion();
     const sync = () => {
       const v = on.size > 0 && !document.hidden; root().classList.toggle('stage-idle', !on.size);
-      const top = els.filter((e) => on.has(e)).pop()?.dataset.stage; if (top === 'greet' || top === 'home') stage.setPose(top);
+      const top = els.filter((e) => on.has(e)).pop()?.dataset.stage; if (top === 'home') stage.setPose('home'); // no wave anywhere: at the top and at the end he stands at ease
       if (!v) stage.pause(); else if (reduced) stage.frame(0.001); else stage.start();
     };
     const io = new IntersectionObserver((es) => { for (const e of es) { if (e.isIntersecting) on.add(e.target); else on.delete(e.target); } sync(); });
