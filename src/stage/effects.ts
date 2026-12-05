@@ -53,6 +53,8 @@ void main() { float y = q.y - .08, f = n(uT * 31. + vS) * .25 + .85, r = abs(q.x
     for (let i = 0; i < 12 * k; i++) this.add({ x: p.x + rnd(-1, 1), y: 0.5, z: p.z + rnd(-1, 0.6) }, [rnd(-3, 3), rnd(3, 7), rnd(-3, 1)], rnd(1.6, 3), 0.8, rnd(2.4, 3.8), 0.26, 0, 2, 0, 1.6);
     for (let i = 0; i < 26 * k; i++) { const a = rnd(0, 6.28), s = rnd(4, 15); this.add({ x: p.x + Math.cos(a) * 0.7, y: 0.1, z: p.z + Math.sin(a) * 0.7 }, [Math.cos(a) * s, rnd(5, 15), Math.sin(a) * s], rnd(0.9, 1.6), rnd(0.05, 0.16), 0.05, 1, 2, 0.1, 24, 0); }
   }
+  /** What a walking foot lifts: low, thin and gone in a second. */
+  scuff(p: THREE.Vector3Like) { for (let i = 0; i < 7; i++) { const a = rnd(0, 6.28), s = rnd(2, 5); this.add({ x: p.x + Math.cos(a) * 0.9, y: 0.12, z: p.z + Math.sin(a) * 0.9 }, [Math.cos(a) * s, rnd(0.1, 0.5), Math.sin(a) * s], rnd(0.6, 1.1), 0.2, rnd(0.5, 0.9), 0.1, 0, 3); } }
   /** nozzles: position and direction in the world. near: how close he is to the deck. */
   flight(dt: number, jet: number, nozzles: { p: THREE.Vector3; d: THREE.Vector3; s: number }[], at: THREE.Vector3) {
     u.uJet.value = jet; this.jets.visible = jet > 0.02;

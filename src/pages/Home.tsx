@@ -1,3 +1,4 @@
+import { SceneSound } from '@/components/Director';
 import { About } from '@/sections/About';
 import { Approach } from '@/sections/Approach';
 import { Contact } from '@/sections/Contact';
@@ -8,5 +9,5 @@ import { Skills } from '@/sections/Skills';
 import { Works } from '@/sections/Works';
 
 export const Home = () => (
-  <main id="main"><Hero /><About /><Skills /><Works /><Earlier /><Experience /><Approach /><Contact /></main>
+  <main id="main"><Hero /><About /><SceneSound /><Skills /><Works /><Earlier /><Experience /><Approach /><Contact /></main>
 );

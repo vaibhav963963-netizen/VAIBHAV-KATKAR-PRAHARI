@@ -103,3 +103,20 @@ save("move.mp3", norm(m) * .5, "96k")
 n = R * 8; w = np.stack([filt(noise(n + R), 60, 420) for _ in range(2)]); g = .6 + .4 * np.sin(np.arange(n + R) / R * 2 * np.pi / 8); w *= g
 f = np.linspace(0, 1, R); w[:, :R] = w[:, :R] * np.sqrt(f) + w[:, n:n + R] * np.sqrt(1 - f)
 save("wind.mp3", norm(w[:, :n]) * .25, "64k")
+
+# the laser: it lights, it burns for as long as the beam is there, and what it made locks together
+L = R * 2; t = np.arange(L) / R
+def around(lo, hi):     # noise that repeats after two seconds without a seam
+    f = np.fft.rfftfreq(L, 1 / R); return norm(np.fft.irfft(np.fft.rfft(noise(L)) / (1 + (lo / np.maximum(f, 1)) ** 4) / (1 + (f / hi) ** 4), L))
+def beam(side):         # whole cycles in two seconds, so the tones meet their own start
+    hum = sum(a * np.sin(2 * np.pi * f * t + side * p + .5 * np.sin(2 * np.pi * 3 * t)) for f, a, p in ((110, .55, .2), (110.5, .45, .5), (220, .30, .9), (331, .16, 1.4), (662, .05, 2)))
+    thin = np.sin(2 * np.pi * 1760 * t + 3 * np.sin(2 * np.pi * 5.5 * t)) * .030 + np.sin(2 * np.pi * 2637 * t + 2 * np.sin(2 * np.pi * 8 * t) + side) * .014
+    crackle = around(1800, 7500); gate = np.clip(around(1, 24) * 2.2, 0, 1) ** 1.5
+    return hum * (1 + .10 * around(1, 14)) * .5 + thin + around(1400, 5200) * .12 + crackle * gate * .34
+b = np.stack([beam(0), beam(1)]); save("laser.mp3", np.concatenate([b, b[:, :R // 2]], 1) / np.abs(b).max() * .6, "112k")     # half a second more than the loop, see sound.ts
+n = int(R * .7); s = np.arange(n) / R; m = np.zeros((2, n))
+put(m, sweep(180 + 1500 * np.exp(-s / .07)) * decay(n, .002, .10), 0, .5); put(m, sweep(90 + 130 * np.exp(-s / .05)) * decay(n, .002, .16), 0, .6)
+put(m, filt(noise(n), 1600, 8500) * decay(n, .001, .05), 0, .22, -.2); put(m, filt(noise(n), 900, 5000) * decay(n, .04, .16), 0, .07, .3)
+m[:, -2400:] *= np.linspace(1, 0, 2400); save("laser-on.mp3", norm(m) * .6, "96k")
+n = int(R * 1.1); m = np.zeros((2, n)); put(m, clank(392, int(R * .9), .16), 0, .30, -.15); put(m, clank(587, int(R * .9), .20), .07, .20, .15); put(m, filt(noise(int(R * .6)), 2600, 9000) * decay(int(R * .6), .01, .12), .02, .05)
+m[:, -2400:] *= np.linspace(1, 0, 2400); save("laser-off.mp3", norm(m) * .5, "96k")

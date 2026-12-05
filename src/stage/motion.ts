@@ -13,12 +13,14 @@ export const STANCE: Partial<Pose> = { fLx: 0.24, fLz: 1.2, fLyaw: 12, fRx: -0.2
 export const HOME: Pose = { ...REST, ...STANCE, waistRoll: -1, chestRoll: -1, chestYaw: 5, chestPitch: -2, armL: 5, outL: 15, elbowL: 24, armR: 1, outR: 14, elbowR: 20, curlL: 0.64, curlR: 0.72, slabs: 1, pauldrons: 0.55 };
 export const POSES = {
   home: {},
-  // a technology group is chosen: he shows the part that stands for it
-  interface: { chestPitch: 1, armL: 4, armR: 4, cheeks: 1, chin: 0.5, pauldrons: 0.8, slabs: 0.8 },
-  services: { ...both({ arm: 12, out: 26, elbow: 44, curl: 0.92, shrug: 4 }), chestPitch: -5, hy: -0.3, pauldrons: 1.2, slabs: 0.55 },
-  ai: { shutter: 1, pecs: 0.55, lantern: 1.7, chestPitch: -7, ...both({ arm: 14, out: 24, elbow: 22, curl: 0.16, shrug: -2 }), slabs: 1.05 },
-  realtime: { slabs: 1.28, slabTilt: 4, chestPitch: -4, ...both({ arm: 6, out: 30, elbow: 30, curl: 0.3 }), pauldrons: 1.1 },
-  mobile: { armR: -38, outR: 20, elbowR: 70, palmR: 74, wristR: -8, curlR: 0.1, gauntletR: 1, shrugR: 4, chestYaw: 10, armL: 8, outL: 15, hx: -0.02 },
+  // the right forearm has become a tool: it points at the work in front of it
+  forge: { armR: -30, outR: 26, elbowR: 62, twistR: -34, wristR: 0, palmR: 0, curlR: 0.7, shrugR: 5, chestYaw: -10, chestPitch: 1, armL: 8, outL: 17, elbowL: 34, curlL: 0.75, slabs: 0.9, pauldrons: 0.8 },
+  forgeNear: { armR: -34, outR: 16, elbowR: 46, twistR: -14, shrugR: 4, chestYaw: -6, chestPitch: 3, armL: 8, outL: 15, elbowL: 30, curlL: 0.75, slabs: 0.85 },
+  // the open right hand: light out of the palm, down at the deck. Then water held between the fingers
+  cast: { armR: -50, outR: 24, elbowR: 20, palmR: -52, wristR: -50, curlR: 0.05, spreadR: 1, shrugR: 5, chestYaw: -12, chestPitch: 3, armL: 10, outL: 17, elbowL: 32, curlL: 0.75, gauntletR: 1, slabs: 0.95 },
+  castNear: { armR: -44, outR: 12, elbowR: 48, palmR: -84, wristR: 8, curlR: 0.06, spreadR: 1, shrugR: 5, chestYaw: -6, chestPitch: 4, armL: 10, outL: 14, elbowL: 30, curlL: 0.75, gauntletR: 1, slabs: 0.85 },
+  cupNear: { armR: -34, outR: 10, elbowR: 62, palmR: 78, wristR: -8, curlR: 0.22, spreadR: 1, shrugR: 3, chestYaw: -6, armL: 8, outL: 14, elbowL: 30, curlL: 0.7, slabs: 0.85 },
+  cup: { armR: -30, outR: 34, elbowR: 52, palmR: 78, wristR: -10, curlR: 0.22, spreadR: 1, shrugR: 3, chestYaw: -8, armL: 8, outL: 16, elbowL: 30, curlL: 0.7, slabs: 0.95 },
   greet: { armR: -24, outR: 26, elbowR: 86, palmR: 40, wristR: -6, curlR: 0.06, shrugR: 3, chestYaw: 8, hx: 0.05, slabs: 1.06 },
   // the portrait: the arm goes out, palm forward, fingers apart, and it pours out of his hand. Afterwards he offers it to you
   point: { armL: -66, outL: 12, elbowL: 26, palmL: -52, wristL: -56, curlL: 0.04, spreadL: 1, shrugL: 5, chestYaw: 16, chestPitch: 0, armR: 10, outR: 15, elbowR: 30, curlR: 0.75, gauntletL: 1, slabs: 0.85 },
@@ -124,7 +126,7 @@ const wave = (t: number, s: number) => Math.sin(t * 0.61 + s) * 0.5 + Math.sin(t
 export class Body {
   /** Seconds into the landing, or -1 when he is simply standing there. */
   t = -1; pose: PoseName = 'home'; /** Where he should look, in degrees from straight ahead: x to his left, y down. Null lets him look around. */
-  look: { x: number; y: number } | null = null;
+  look: { x: number; y: number } | null = null; private heed = { x: 0, y: 0 };
   onCue: (c: Cue) => void = () => {}; onEnd: () => void = () => {};
   private f = new Follow(NAMES.length); private cue = 0; private ease = 1; private clock = 0;
   private gaze = new Follow(8); private spot = { x: 0, y: 0, until: 0 }; private blink = { at: 2.5, t: 9 }; private lift = 0; private fidget = { at: 4, kind: 0 };
@@ -172,7 +174,8 @@ export class Body {
     let x = 0, y = 0;
     if (this.look) { x = this.look.x; y = this.look.y; } else { if (c > this.spot.until) { const back = Math.random() < 0.5; this.spot = { x: back ? 4 : (Math.random() - 0.5) * 52, y: back ? 8 : Math.random() * 16 - 2, until: c + 1.8 + Math.random() * 3 }; } x = this.spot.x; y = this.spot.y; }
     x = clamp(x, -62, 62); y = clamp(y, -24, 40);
-    const ex = g.step(0, x, 5.5, 0.9, 0.6, dt), ey = g.step(1, y, 5.5, 0.9, 0.6, dt), hx = g.step(2, x * 0.74, 1.45, 0.82, 0.4, dt), hy = g.step(3, y * 0.8, 1.45, 0.82, 0.4, dt), cx = g.step(4, x * 0.2, 0.75, 0.85, 0, dt), cy = g.step(5, y * 0.12, 0.75, 0.85, 0, dt);
+    const near = 1 - Math.exp(-dt * 13); this.heed.x += (x - this.heed.x) * near; this.heed.y += (y - this.heed.y) * near; // a heavy head gathers speed, it never snaps
+    const ex = g.step(0, x, 5.5, 0.9, 0.6, dt), ey = g.step(1, y, 5.5, 0.9, 0.6, dt), hx = g.step(2, this.heed.x * 0.74, 1.5, 0.82, 0.15, dt), hy = g.step(3, this.heed.y * 0.8, 1.5, 0.82, 0.15, dt), cx = g.step(4, x * 0.2, 0.75, 0.85, 0, dt), cy = g.step(5, y * 0.12, 0.75, 0.85, 0, dt);
     const bodyYaw = out.hYaw + out.waistYaw + out.chestYaw; out.chestYaw += cx * awake; out.chestPitch += cy * awake; out.headPitch += (hy - out.headPitch) * awake; out.headYaw += (hx - bodyYaw * 0.8) * awake; out.headRoll += (-hx * 0.09 + g.v[2] * -0.012) * awake; // tips its head as it turns
     this.eyes.set(clamp((ex - hx - cx) / 22, -1, 1) * awake, clamp(-(ey - hy) / 16, -1, 1) * awake);
     const turn = Math.abs(g.v[0]) + Math.abs(g.v[1]); // quick looks raise the brows and often bring a blink

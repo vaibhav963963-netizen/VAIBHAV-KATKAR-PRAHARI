@@ -7,14 +7,14 @@ import { moveSound } from '@/lib/sound';
 import { pinned, useMotion } from '@/lib/motion';
 import { useStage } from '@/lib/stageStore';
 
-const N = groups.length;
+const N = groups.length, /** His arm changes before the first group, in shares of one group's scroll. */ FIRST = 0.6;
 
-/** One part of the machine per technology group. Scrolling or choosing a name and he shows it. The camera stays where it is. */
+/** His right hand turns into a tool and builds one machine for each group of technologies. Scroll, or choose a name. */
 export function Skills() {
   const ref = useRef<HTMLElement>(null), [at, setAt] = useState(0), { stage, phase } = useStage();
-  useMotion(ref, (_, el) => { pinned(el, (p) => setAt(Math.min(N, Math.floor(p * (N + 0.6) + 0.35)))); });
+  useMotion(ref, (_, el) => { pinned(el, (p) => setAt(p <= 0 ? 0 : Math.min(N, Math.floor(p * (N + FIRST) - FIRST) + 1))); });
   const was = useRef(0);
-  useEffect(() => { stage?.setPose(at ? groups[at - 1].id : 'home'); if (at && at !== was.current) moveSound(); was.current = at; }, [at, stage]);
+  useEffect(() => { stage?.choose(at - 1); if (at && at !== was.current) moveSound(); was.current = at; }, [at, stage]);
   useEffect(() => { // small screens: the tabs are a strip, keep the current one in view
     const bar = ref.current!.querySelector<HTMLElement>('.skills-tabs')!, b = bar.children[Math.max(0, at - 1)] as HTMLElement;
     if (bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: b.offsetLeft - 20, behavior: reducedMotion() ? 'instant' : 'smooth' });
@@ -23,7 +23,7 @@ export function Skills() {
   const go = (i: number) => {
     if (reducedMotion()) { setAt(i + 1); return; }
     const el = ref.current!, top = el.getBoundingClientRect().top + scrollY;
-    scrollToY(top + ((i + 1.12) / (N + 0.6)) * (el.offsetHeight - innerHeight));
+    scrollToY(top + ((i + FIRST + 0.5) / (N + FIRST)) * (el.offsetHeight - innerHeight));
   };
   const g = at ? groups[at - 1] : null;
   return (
@@ -39,10 +39,10 @@ export function Skills() {
             {g ? (
               <div key={g.id} className="swap">
                 <p className="skills-line">{g.line}</p>
-                <dl>{g.tech.map(([t, u]) => <div key={t}><dt>{t}</dt><dd>{u}</dd></div>)}</dl>
+                <dl>{g.tech.map(([t, u], i) => <div key={t} onPointerEnter={() => stage?.point(i + 1)} onPointerLeave={() => stage?.point(0)}><dt>{t}</dt><dd>{u}</dd></div>)}</dl>
                 <p className="skills-used">Used in {g.used.map(([l, h], i) => <span key={h}>{i > 0 && (i === g.used.length - 1 ? ' and ' : ', ')}<Link to={h}>{l}</Link></span>)}</p>
               </div>
-            ) : <p className="skills-line swap">Five groups, each with the work that used it. Nothing is listed that I cannot explain.</p>}
+            ) : <p className="skills-line swap">Six groups, each with the work that used it. Nothing is listed that I cannot explain.</p>}
           </div>
         </div>
         {g && phase !== 'off' && <p className="skills-part swap" key={g.part} aria-hidden="true">{g.part}</p>}

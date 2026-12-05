@@ -31,12 +31,12 @@ export class Walk {
   onStep: (foot: 0 | 1) => void = () => {};
   private legs: Plan[] = []; private key = ''; private feet = [print({ x: 0, yaw: YAW, st: 1 }, 0), print({ x: 0, yaw: YAW, st: 1 }, 1)]; private pitch = [0, 0]; private down = -1;
   /** Exact: where the feet are, seen from the hips. */ readonly exact: Partial<Pose> = {}; /** Added to what the springs reach for. */ readonly sway: Partial<Pose> = {}; /** Added after the springs, because it is weight and not intention. */ readonly bob: Partial<Pose> = {};
-  /** From the middle of the deck to this place, and back again. */
-  route(x: number, yaw: number) { const k = `${x.toFixed(2)},${yaw}`; if (k === this.key) return; this.key = k; const home: Spot = { x: 0, yaw: YAW, st: 1 }, side: Spot = { x, yaw, st: 1 }; this.legs = [plan(home, side), plan(side, home)]; }
+  /** From the middle of the deck to each of these places in turn. */
+  route(to: [x: number, yaw: number][]) { const k = to.map(([x, y]) => `${x.toFixed(2)},${y}`).join(); if (k === this.key) return; this.key = k; const s: Spot[] = [{ x: 0, yaw: YAW, st: 1 }, ...to.map(([x, yaw]) => ({ x, yaw, st: 1 }))]; this.legs = to.map((_, i) => plan(s[i], s[i + 1])); }
   /** The nearest moment ahead with both feet on the ground, so that he never waits on one leg. */
-  rest(leg: 0 | 1, u: number, way: number) { const p = this.legs[leg]; if (!p || u <= 0 || u >= 1) return u; const t = u * p.end, ends = [0, ...p.steps.map((s) => s.t0 + SWING + (EVERY - SWING) / 2)]; ends[ends.length - 1] = p.end; return (way > 0 ? ends.find((e) => e >= t - 0.02) ?? p.end : [...ends].reverse().find((e) => e <= t + 0.02) ?? 0) / p.end; }
-  /** leg 0 out, 1 back. u from 0 to 1. */
-  show(leg: 0 | 1, u: number, dt: number) {
+  rest(leg: number, u: number, way: number) { const p = this.legs[leg]; if (!p || u <= 0 || u >= 1) return u; const t = u * p.end, ends = [0, ...p.steps.map((s) => s.t0 + SWING + (EVERY - SWING) / 2)]; ends[ends.length - 1] = p.end; return (way > 0 ? ends.find((e) => e >= t - 0.02) ?? p.end : [...ends].reverse().find((e) => e <= t + 0.02) ?? 0) / p.end; }
+  /** u from 0 to 1 along one leg of the route. */
+  show(leg: number, u: number, dt: number) {
     const p = this.legs[leg], t = clamp(u, 0, 1) * p.end; this.x = at(p.body[0], t); this.yaw = at(p.body[1], t); this.st = at(p.body[2], t);
     const c = Math.cos(this.yaw * D), n = Math.sin(this.yaw * D), e = this.exact, z = [0, 0], b = this.bob, w = this.sway; let lift = 0, side = 0, down = leg * 100;
     for (const i of [0, 1] as const) {

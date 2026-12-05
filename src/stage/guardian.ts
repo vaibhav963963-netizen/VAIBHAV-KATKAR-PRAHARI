@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { u } from './material';
 
 /** Everything the machine can do, as one flat record. Lengths are in its own units (it is about 9.5 tall), angles in degrees.
@@ -66,6 +67,7 @@ export class Guardian {
   readonly mesh: THREE.Mesh; readonly shade: THREE.Mesh; private bones: THREE.Object3D[] = []; private rows: Float32Array; private tex: THREE.DataTexture;
   /** Whole-body placement for flight, in world units and radians, turning about the hips. */
   readonly at = V(); readonly turn = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** 0 a hand, 1 the engraving tool. */ tool = 0; /** The laser is on. */ hot = 0; private spin = 0;
   private sp = { slabPitch: spring(1.5, 0.28), slabY: spring(3.1, 0.22), pad: spring(4.2, 0.24), skirtL: spring(1.9, 0.3), skirtR: spring(1.9, 0.3), nod: spring(2.4, 0.42), sway: spring(1.3, 0.35) };
   private was = V(); private vel = V(); private acc = V(); private cold = true;
 
@@ -89,6 +91,7 @@ export class Guardian {
       copy.traverse((o) => { o.userData.geo = geo.get(o.name); o.userData.flip = true; o.name = o.name.replace(/L$/, 'R').replace(/^(pauldron|gauntlet)(\w)$/, '$1$2R'); });
       mirror.scale.x = -1; mirror.add(copy); left.parent!.add(mirror);
     }
+    this.tooling();
     for (const side of ['L', 'R']) for (const f of ['f00', 'f10', 'f20', 'f30', 't0']) this.root.getObjectByName(f + side)!.scale.setScalar(f === 't0' ? 1.08 : 1.17);
     this.root.traverse((o) => { if (o.name) { const n = /^(pauldron|gauntlet)[A-Z]$/.test(o.name) ? `${o.name}L` : o.name; this.joints[n] = o; this.home[n] = o.position.clone(); } if (o.userData.geo) this.bones.push(o); });
     this.rows = new Float32Array(this.bones.length * 12); this.tex = new THREE.DataTexture(this.rows, 3, this.bones.length, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true; u.uBones.value = this.tex;
@@ -100,6 +103,21 @@ export class Guardian {
     const turn = new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(-0.125, -0.4, -0.02), make = (shade: boolean, id: number, pts: [number, number][]) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 30).toNonIndexed(); g.applyMatrix4(turn); g.computeVertexNormals(); const n = g.getAttribute('position').count, c = new Float32Array(n * 3), uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { c[i * 3] = id / 15; uv[i * 2] = 0.004; uv[i * 2 + 1] = 0.996; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex([...Array(n).keys()]); return { g, shade }; };
     const geo = this.root.getObjectByName('handL')!.userData.geo as { g: THREE.BufferGeometry; shade: boolean }[];
     geo.push(make(false, 5, [[0.165, -0.04], [0.165, 0.035], [0.145, 0.055], [0.125, 0.055], [0.115, 0.03]]), make(false, 6, [[0.118, 0.03], [0.112, 0.048], [0.094, 0.048], [0.088, 0.02]]), make(false, 8, [[0.09, 0.02], [0.06, 0.036], [0.03, 0.042], [0, 0.044]]));
+  }
+  /** What the right forearm hides: coils and pistons under the plates, and an engraving tool where the hand was. Local y runs from the elbow to the fingers, downwards. */
+  private tooling() {
+    const fore = this.root.getObjectByName('foreR')!, lathe = (pts: [number, number][], y = 0, n = 28) => new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), n).translate(0, y, 0), box = (w: number, h: number, d: number, x: number, y: number, z: number) => new RoundedBoxGeometry(w, h, d, 1, Math.min(w, h, d) * 0.16).translate(x, y, z), around = (n: number, f: (a: number) => THREE.BufferGeometry) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2));
+    const joint = (name: string, y: number, parts: [number, THREE.BufferGeometry][], parent: THREE.Object3D = fore) => {
+      const j = new THREE.Group(); j.name = name; j.position.y = y; j.userData.flip = true;
+      j.userData.geo = parts.map(([id, g0]) => { const g = g0.index ? g0.toNonIndexed() : g0, n = g.getAttribute('position').count, c = new Float32Array(n * 3), uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { c[i * 3] = id / 15; uv[i * 2] = 0.004; uv[i * 2 + 1] = 0.996; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex([...Array(n).keys()]); return { g, shade: false }; });
+      const solid = parts.filter(([id]) => id !== 8).map(([, g]) => { const c = (g.index ? g.toNonIndexed() : g.clone()); c.setIndex([...Array(c.getAttribute('position').count).keys()]); return { g: c, shade: true }; }); j.userData.geo.push(...solid); parent.add(j); return j;
+    };
+    const ring = (r: number, h: number, w = 0.05): [number, number][] => [[r - w, -h / 2], [r, -h / 2 + 0.012], [r, h / 2 - 0.012], [r - w, h / 2], [r - w, -h / 2]];
+    joint('coil', -0.84, [...Array.from({ length: 7 }, (_, i): [number, THREE.BufferGeometry] => [i % 3 === 1 ? 6 : 4, lathe(ring(0.3, 0.07), 0.45 - i * 0.15).scale(1, 1, 1.22).translate(0.075, 0, 0)]), ...[-1, 1].flatMap((m): [number, THREE.BufferGeometry][] => [[4, lathe([[0, -0.5], [0.035, -0.5], [0.035, 0.5], [0, 0.5]], 0, 12).translate(0.3, 0, 0.2 * m)], [5, lathe([[0, -0.1], [0.06, -0.1], [0.06, 0.36], [0, 0.36]], 0, 12).translate(0.3, 0, 0.2 * m)]])]);
+    const collar = joint('collar', -1.5, [[5, lathe(ring(0.29, 0.2, 0.12))], [6, lathe(ring(0.302, 0.035, 0.04), -0.07)], ...around(8, (a) => box(0.06, 0.13, 0.05, 0, 0.0, 0.29).rotateY(a)).map((g): [number, THREE.BufferGeometry] => [4, g])]); void collar;
+    const barrel = joint('barrel', -0.5, [[5, lathe([[0, -0.62], [0.12, -0.62], [0.135, -0.6], [0.135, -0.28], [0.175, -0.24], [0.175, 0.42], [0.2, 0.46], [0.2, 0.56], [0, 0.56]])], ...[0, 1, 2, 3].map((i): [number, THREE.BufferGeometry] => [i === 3 ? 6 : 4, lathe(ring(0.19, 0.035, 0.05), 0.3 - i * 0.14)]), [8, lathe(ring(0.142, 0.03, 0.03), -0.4)]]);
+    joint('lens', -0.62, [[4, lathe([[0.05, -0.16], [0.07, -0.17], [0.1, -0.06], [0.125, 0], [0, 0]])], [6, lathe(ring(0.118, 0.03, 0.03), -0.03)], [8, lathe([[0, -0.175], [0.03, -0.17], [0.052, -0.155], [0.052, -0.12], [0, -0.12]])]], barrel);
+    for (let i = 0; i < 3; i++) { const h = joint(`rail${i}`, -0.1, [], barrel); h.rotation.y = (i / 3) * Math.PI * 2; h.userData.geo = undefined; h.userData.arm = joint(`blade${i}`, 0, [[0, box(0.1, 0.62, 0.05, 0, -0.34, 0.215)], [5, box(0.06, 0.74, 0.05, 0, -0.38, 0.18)], [4, lathe([[0, -0.05], [0.04, -0.05], [0.04, 0.05], [0, 0.05]], 0, 12).rotateZ(Math.PI / 2).translate(0, 0, 0.2)], [8, box(0.022, 0.34, 0.012, 0, -0.36, 0.243)]], h); }
   }
   /** One buffer for the whole body. Parts nearest the viewer go first, so hidden pixels are skipped before they are shaded. */
   private weld(shade: boolean) {
@@ -210,6 +228,13 @@ export class Guardian {
         this.off(`slab${i}${s}`, dx * sp - 0.25 * close, dy * up + (1.75 - i * 0.12) * close - p.slabDrop * (0.35 + i * 0.12) + S.slabY.x * (1 + i * 0.35), 0);
         this.rot(`slab${i}${s}`, p.slabTilt + S.slabPitch.x * (0.7 + i * 0.25), 0, -(2 + i * 3) * sp);
       });
+    }
+    { // the right hand folds away, the plates run back to the elbow and the tool comes out
+      const k = this.tool, ss = (a: number, b: number) => THREE.MathUtils.smootherstep(k, a, b), open = ss(0, 0.42), gone = ss(0.2, 0.56), out = ss(0.42, 0.86), bloom = ss(0.74, 1), w = Math.max(0, 1 - gone * 0.995), hand = J.handR;
+      for (const [n, m] of [['gauntletFR', -1], ['gauntletBR', 1]] as const) { const j = J[n]; j.position.y += 0.62 * open; j.position.x += 0.14 * open; j.position.z += -m * -0.1 * Math.sin(open * Math.PI) ; j.rotation.x += m * 0.16 * Math.sin(open * Math.PI); }
+      hand.rotation.y += ss(0, 0.5) * Math.PI; hand.position.y = h.handR.y + gone * 0.9; hand.scale.setScalar(w); if (k > 0.001) for (let i = 0; i < 4; i++) for (let q = 0; q < 3; q++) J[`f${i}${q}R`].rotation.z = THREE.MathUtils.lerp(J[`f${i}${q}R`].rotation.z, -[76, 92, 61][q] * D, ss(0, 0.25));
+      this.off('coil', 0, 0, 0); J.coil.scale.set(0.9 + 0.1 * open, 1, 0.9 + 0.1 * open); this.spin += dt * (0.4 + 5.5 * this.hot) * out; J.collar.rotation.y = this.spin * -0.6 + ss(0.3, 1) * 4; this.off('collar', 0, -0.2 * out + 0.25 * (1 - gone), 0); J.collar.scale.setScalar(0.7 + 0.3 * gone);
+      this.off('barrel', 0, -1.62 * out, 0); J.barrel.rotation.y = ss(0.42, 1) * 5; J.barrel.scale.setScalar(Math.max(0.001, 0.6 + 0.4 * out)); for (let i = 0; i < 3; i++) { J[`rail${i}`].rotation.y = (i / 3) * Math.PI * 2 + this.spin; J[`blade${i}`].rotation.x = -0.2 * bloom - 0.07 * this.hot; }
     }
     u.uLantern.value = p.lantern * (0.94 + 0.06 * Math.sin(time * 1.7)); u.uEyes.value = p.eyes;
     // ---- what the rest of the scene needs to know ----

@@ -1,6 +1,6 @@
 # Vaibhav Katkar, portfolio
 
-A prerendered React site with one WebGL scene behind it: Prahari, an original machine that lands, stands guard, steps, opens the gate on his back and salutes, in a concrete gatehouse. Each project has its own case study at `/work/...`.
+A prerendered React site with one live figure in it: Prahari, an original machine that lands on a mountain deck, then stays with the reader. He watches the pointer, sprays the portrait in About out of his palm, turns his right hand into a tool that builds one machine for each group of skills, and opens the deck to make the five projects. Each project has its own case study at `/work/...`.
 
 ## Run it
 
@@ -12,7 +12,7 @@ npm run dev        # http://localhost:5230
 npm run build      # type check, bundle, then render every route to HTML in dist/
 npm run preview    # serve dist/ at http://localhost:4330
 npm test           # end-to-end checks on dist/ (needs Google Chrome). Add -- --links to call external links
-npm run test:motion  # every move, every frame: walls, feet, camera, state machine, frame rate
+npm run test:motion  # the landing frame by frame: hover, feet, jerks, and whether his face follows the pointer
 ```
 
 `dist/` is plain static files for any static host, at the root of a domain. `404.html` is picked up by Netlify, Vercel, Cloudflare Pages and GitHub Pages.
@@ -37,34 +37,39 @@ To update the resume, replace `public/Vaibhav-Katkar-Resume.pdf`.
 
 ## The 3D scene
 
+The deck is a ray-traced picture. The canvas over it draws only him, through the same lens, so there is one camera for the whole site. Dark shades behind text lie between the picture and the canvas and never cover him.
+
 | Where | What |
 |---|---|
-| `src/stage/moves.ts` | His repertoire as timed keys: landing, awakening, step, guard, arm, gate, core, offer, salute. Start here to change an action |
-| `src/stage/performer.ts` | The state machine. One move at a time, safe interruption, queued requests, crossfades |
-| `src/stage/guardian.ts` | The rig: hips and spine, legs and fists solved to real contact points, springs for everything that lags |
-| `src/stage/effects.ts` | Dust, spray, the ring in the water, cracks, chips, lamp flicker, camera knock |
-| `src/stage/shots.ts` | Page cameras and which action each skills group asks for |
-| `src/stage/shaders.ts`, `post.ts` | Painted metal, baked concrete, wet floor with live shadow, sky and haze, then the lens |
-| `src/stage/stage.ts` | Loading, scroll to camera, choreography, the quality ladder |
-| `src/lib/sound.ts` | All sound, synthesised. Off until asked for |
-| `art/clearance.js` | The building's solid parts, used to prove he never passes through them |
+| `src/stage/motion.ts` | The landing as poses on curves, the springs under everything, and the named poses a section can ask for. Start here to change an action |
+| `src/stage/walk.ts` | His walk, planned footprint by footprint, shown at any moment, forwards or backwards |
+| `src/stage/scan.ts` | The particle portrait: out of the palm, into the photo, then into the letters of the About text |
+| `src/stage/stage.ts` | Loading, the frame, and `direct()`, which ties the walk, hand, particles and words to the scroll position |
+| `src/stage/forge.ts` | What every built object shares: parts, how they come together, the laser, and the bench that shows one at a time |
+| `src/stage/mechanisms.ts` | The six skill machines, in the order of `skills.ts`. A part with `tech: 2` lights up for the second row of the list |
+| `src/stage/projects.ts` | The five project objects and the platform in the deck, in the order of `projects.ts` |
+| `src/stage/guardian.ts` | The rig. Feet and planted hands are solved to real contact points |
+| `src/stage/material.ts`, `effects.ts` | Paint, metal and shadow. Jets and dust |
+| `src/stage/view.ts` | The camera and how the picture is cropped. The same numbers are in `art/deck.py` |
+| `src/lib/sound.ts` | Plays the sounds. Off until asked for |
 
-Open `http://localhost:5230/art/lab.html` while developing and call `stage.debug(SHOTS.hero)` to inspect a framing, or `stage.rehearse('landing', 5.1)` to freeze any move at any moment.
+Selected work has two forms. With WebGL 2 and motion allowed, `index.html` sets the class `chamber` and the projects are made on the deck. Otherwise the same markup is a plain page of pictures. If you change the number of skill groups or projects, change the matching list in `mechanisms.ts` or `projects.ts` too.
 
-The models are made in code with Blender's Python module. Nothing was bought or downloaded. To rebuild them:
+In About, the numbers in `direct()` are screens scrolled since the section reached the top. `WORDS` in `src/sections/About.tsx` must match the last one.
 
-```bash
-pip install bpy==5.2.5 pillow numpy                       # Python 3.13
-python art/export_guardian.py out && python art/hall.py out   # model, unwrap, bake light (about 15 minutes on an RTX 3050)
-python art/pack.py out public/models                       # web textures. Copy the two printed ranges into LIGHT_RANGE in stage.ts
-npx @gltf-transform/cli optimize out/guardian_raw.glb public/models/guardian.glb --compress meshopt --simplify false --flatten false --join false --palette false --instance false
-npx @gltf-transform/cli optimize out/hall_raw.glb public/models/hall.glb --compress meshopt --simplify false --flatten false --join false --palette false --instance false
-node art/posters.mjs                                       # stills for devices without 3D, and the link preview
-node art/covers.mjs                                        # the five project covers, from real captures
-```
+Open `http://localhost:5230/art/lab.html` while developing. In the console, `stage.still(4.7)` freezes the landing, `stage.still(-1, 'ai')` shows a pose and `stage.land()` plays it.
+
+He is modelled in code with Blender's Python module. The deck uses three free materials from Poly Haven (CC0): table_mountain_2_puresky, hangar_concrete_floor and concrete_floor_worn_001. Each script in `art/` states its arguments in its first lines:
+
+- `export_guardian.py`, then `pack.py`: the machine and its textures
+- `deck.py`, `grade.py`, then `pack.py`: the deck pictures and the reflections
+- `hologram.py`: the portrait data, from `art/originals/portrait.webp`. To use another photo, cut it out of its background first
+- `sound.py`: every sound, synthesised
+- `posters.mjs`: stills for browsers without 3D, and the link preview. `covers.mjs`: the project covers
 
 ## Behaviour worth knowing
 
-- The landing plays once, on a first visit at the top of the home page. Skip it with the button, Escape or by scrolling. Later visits get the shorter awakening, with the page already readable. “Replay the landing” is in the hero.
-- The canvas draws only while a section that uses it is on screen. It lowers resolution by itself when frames run long.
+- The landing plays once, on a first visit at the top of the home page. Skip it with the button, Escape or by scrolling. “Replay the landing” is in the hero.
+- The canvas draws only while a section that uses it is on screen. It gives up at most a quarter of its resolution per side when frames run long.
+- Upright screens, landscape phones and wide screens have their own layouts. Upright, the portrait forms in front of him, where the words will be. On small screens the About rows come one at a time.
 - Reduced motion: no opening, no pinned scenes, still frames. No WebGL: stills. No JavaScript: all the text is still in the HTML.

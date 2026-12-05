@@ -1,7 +1,8 @@
+import { ScrollTrigger } from '@/lib/motion';
 import { useEffect, useRef } from 'react';
 import { hasWebGL, reducedMotion } from '@/lib/env';
 import { scrollToY } from '@/lib/scroll';
-import { cueSound, setSound, stopLanding } from '@/lib/sound';
+import { beamSound, cueSound, setSound, stopLanding } from '@/lib/sound';
 import { getStage, setStage, useStage } from '@/lib/stageStore';
 
 const root = () => document.documentElement, SEEN = 'landing-seen';
@@ -27,14 +28,14 @@ export function StageHost({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active || getStage().stage || getStage().phase === 'off') return;
     const c = canvas.current!; let made: { dispose(): void } | null = null;
-    const off = () => { reveal(); setStage({ phase: 'off', stage: null }); root().classList.add('no-3d'); };
+    const off = () => { reveal(); setStage({ phase: 'off', stage: null }); root().classList.add('no-3d'); root().classList.remove('chamber'); requestAnimationFrame(() => ScrollTrigger.refresh()); };
     if (!hasWebGL()) { off(); return; }
     const reduced = reducedMotion(), late = setTimeout(reveal, 14000); // a slow network must never hold the text back
     c.addEventListener('stage-lost', off);
     (async () => {
       try {
         const { Stage } = await import('@/stage/stage');
-        const s = new Stage(c, shell.current!, { reduced, onProgress: (f) => setStage({ progress: f }), onCue: (q) => { cueSound(q); if (q === 'step') { reveal(); remember(); } }, onEnd: () => setStage({ phase: 'live' }) });
+        const s = new Stage(c, shell.current!, { reduced, onProgress: (f) => setStage({ progress: f }), onCue: (q) => { cueSound(q); if (q === 'step') { reveal(); remember(); } }, onEnd: () => setStage({ phase: 'live' }), onBeam: beamSound });
         made = s; await s.load(); clearTimeout(late);
         const first = root().classList.contains('will-intro') && scrollY < 40;
         setStage({ stage: s, phase: first ? 'ask' : 'live' }); root().classList.add('stage-on');
@@ -49,7 +50,7 @@ export function StageHost({ active }: { active: boolean }) {
   useEffect(() => { // run only while a section that shows him is on screen
     if (!stage) return;
     if (!active) { stage.pause(); return; }
-    const els = [...document.querySelectorAll<HTMLElement>('[data-stage]')], on = new Set<Element>(), reduced = reducedMotion();
+    const els = [...document.querySelectorAll<HTMLElement>('[data-stage]')].filter((e) => e.dataset.stage !== 'works' || root().classList.contains('chamber')), on = new Set<Element>(), reduced = reducedMotion();
     const sync = () => {
       const v = on.size > 0 && !document.hidden; root().classList.toggle('stage-idle', !on.size);
       const top = els.filter((e) => on.has(e)).pop()?.dataset.stage; if (top === 'greet' || top === 'home') stage.setPose(top);

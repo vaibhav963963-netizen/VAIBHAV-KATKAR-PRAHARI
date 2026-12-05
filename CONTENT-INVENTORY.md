@@ -1,6 +1,6 @@
 # Content inventory
 
-What the site says about you, where it came from, and what still needs your answer. Checked on 4 December 2026.
+What the site says about you, where it came from, and what still needs your answer. Checked on 5 December 2026.
 
 ## Needs your answer
 
@@ -46,12 +46,21 @@ Chat bubbles are empty. The server sends the text as `message` (`BE/src/socket/c
 | WatchTogether | Three browsers in one real session on your laptop, with invented names and a temporary database that was deleted afterwards |
 | KalyanSevak Jyotish | Design files in `Projects/Ka_App/Screens`, labelled as designs |
 | WaterPaper | Your Kotlin solver, ported to the page and running live |
+| Screens on the 3D project objects | The same captures as above, unchanged |
 | Project covers | Composed from the captures above by `art/covers.html`. Nothing in them is invented |
-| Portraits | `shared image.png` and `shared image (1).jpg`. Background removed or cropped, colour graded, edge light added. Faces were not changed |
-| The guardian and the gatehouse | Modelled for this site in `art/`. No third-party models |
+| Portrait in About | Your suit photo, `shared image.png`, cut out of its background. The page loads only its brightness, depth and outline. The depth was estimated on your laptop. The face was not changed |
+| The guardian | Modelled for this site in `art/` |
+| The mountain deck | Ray traced for this site with one sky and two concrete materials from Poly Haven (CC0) |
 
 ## Left out on purpose
 
+- The certifications. The About brief has five rows and they are not among them. They are still in the resume PDF.
+- The full-length portrait, after you asked for the half version back. The desk photo is no longer shown either; its files are in `art/originals/`.
 - The Bachelor of Arts, following the note in the previous version. It is still in the resume PDF.
 - Your phone number is not printed on the page. It is still in the resume PDF.
 - User numbers, client results and skill percentages. I found no source for any.
+
+## Database and DevOps in the skills list
+
+- Database: PostgreSQL with Prisma, MongoDB, Supabase, SQLite and MySQL each appear in a project or company repository you worked in.
+- DevOps: your own commits contain Docker image and compose fixes, Render configuration and the move of a web app to Vercel. WaterPaper is built and released by GitHub Actions. Nothing else is claimed.
