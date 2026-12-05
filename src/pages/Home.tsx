@@ -5,9 +5,10 @@ import { Contact } from '@/sections/Contact';
 import { Earlier } from '@/sections/Earlier';
 import { Experience } from '@/sections/Experience';
 import { Hero } from '@/sections/Hero';
+import { Rest } from '@/sections/Rest';
 import { Skills } from '@/sections/Skills';
 import { Works } from '@/sections/Works';
 
 export const Home = () => (
-  <main id="main"><Hero /><About /><SceneSound /><Skills /><Works /><div className="rest" data-stage="rest"><div className="rest-glass" aria-hidden="true" /><Earlier /><Experience /><Approach /></div><Contact /></main>
+  <main id="main"><Hero /><About /><SceneSound /><Skills /><Works /><Rest><Earlier /><Experience /><Approach /></Rest><Contact /></main>
 );
