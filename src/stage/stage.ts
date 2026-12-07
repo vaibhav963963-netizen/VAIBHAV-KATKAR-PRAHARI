@@ -195,7 +195,7 @@ export class Stage {
   /** Back to the page: the picture, his place in the story, the one camera. */
   exitPilot() {
     if (!this.piloting) return; this.piloting = false; if (this.deck3) this.scene.remove(this.deck3); const img = (this.img ??= this.shell.querySelector('img')); if (img) img.style.visibility = '';
-    { const pre = this.scene.getObjectByName('pre'); if (pre) pre.visible = true; } this.g.mesh.visible = true; this.pc.fpp = this.pc.fppT = 0; this.g.panel.k.fill(0); this.body.pose = this.base; this.body.feet = null; this.g.reset(); this.fx.clear(); this.trauma = 0; this.shell.style.transform = '';
+    this.pc.fpp = this.pc.fppT = 0; this.g.panel.k.fill(0); this.body.pose = this.base; this.body.feet = null; this.g.reset(); this.fx.clear(); this.trauma = 0; this.shell.style.transform = '';
     this.cam.position.set(...CAM); this.cam.quaternion.identity(); this.cam.updateMatrix(); this.cam.updateMatrixWorld(); this.blur = -1; this.resize(); // camera() puts the lens back on the next frame
     if (this.raf) this.frame(0.001); else this.start();
   }
@@ -229,17 +229,17 @@ export class Stage {
   /** Mouse wheel or the View button: behind him (third person) or through his eyes (first person). */
   setView(first: boolean) { if (first && !this.pc.fppT) this.pc.eye.copy(this.g.headWorld); this.pc.fppT = first ? 1 : 0; }
   /** His head follows the camera: he looks where the pilot looks. */
-  private pilotLook() { const c = this.pc, h = this.g.headWorld, cp = Math.cos(c.pitch * D), r = this.toward(c.at.x - Math.sin(c.yaw * D) * cp * 40 - h.x, c.at.y - Math.sin(c.pitch * D) * 40 + 4 - h.y, c.at.z - Math.cos(c.yaw * D) * cp * 40 - h.z), x = ((r.x % 360) + 540) % 360 - 180, k = clamp((70 - Math.abs(x)) / 40, 0, 1) * 0.45; return { x: x * k, y: r.y * k }; } // only a glance, and only toward what's ahead: turning the camera never swings his body
+  private pilotLook() { if (this.pc.fppT) return { x: 0, y: clamp(this.pc.pitch, -20, 30) * 0.5 }; const c = this.pc, h = this.g.headWorld, cp = Math.cos(c.pitch * D), r = this.toward(c.at.x - Math.sin(c.yaw * D) * cp * 40 - h.x, c.at.y - Math.sin(c.pitch * D) * 40 + 4 - h.y, c.at.z - Math.cos(c.yaw * D) * cp * 40 - h.z), x = ((r.x % 360) + 540) % 360 - 180, k = clamp((70 - Math.abs(x)) / 40, 0, 1) * 0.45; return { x: x * k, y: r.y * k }; } // only a glance, and only toward what's ahead: turning the camera never swings his body
   /** Behind him and a little above, following his hips with some lag, turned by the pilot. Never under the deck. */
   private pilotCam(dt: number) {
     const c = this.pc, G = this.gait, cam = this.cam, cp = Math.cos(c.pitch * D), dist = 23 * clamp(0.78 * this.h / this.w, 1, 1.75); // a tall screen sees less across: step back so he and the deck still fit
     c.at.x = G.x; c.at.z = G.z; c.at.y += (8.4 + G.y * 0.7 - c.at.y) * (1 - Math.exp(-dt * 4)); // locked to his hips on the deck: the world no longer swings behind him
     const tp = Math.max(c.pitch, 2) * D, tcp = Math.cos(tp), h = this.g.headWorld, fd = new THREE.Vector3(-Math.sin(c.yaw * D) * cp, -Math.sin(c.pitch * D), -Math.cos(c.yaw * D) * cp);
-    const ke = 1 - Math.exp(-dt * 20); c.eye.x += (h.x - Math.sin(c.yaw * D) * 1.1 - c.eye.x) * ke; c.eye.y += (h.y + 0.5 - c.eye.y) * (1 - Math.exp(-dt * 8)); c.eye.z += (h.z - Math.cos(c.yaw * D) * 1.1 - c.eye.z) * ke; // just ahead of his visor, steadied against the stride
+    c.eye.x = G.x - Math.sin(c.yaw * D) * 2.4; c.eye.z = G.z - Math.cos(c.yaw * D) * 2.4; c.eye.y += (h.y + 0.6 - c.eye.y) * (1 - Math.exp(-dt * 3)); // hung off his hips, not his head: the head turns to look, and a lens on it would chase itself and shake
     const third = new THREE.Vector3(c.at.x + Math.sin(c.yaw * D) * tcp * dist, Math.max(1.6, c.at.y + Math.sin(tp) * dist), c.at.z + Math.cos(c.yaw * D) * tcp * dist), e = c.fpp * c.fpp * (3 - 2 * c.fpp);
     cam.position.lerpVectors(third, c.eye, e); cam.lookAt(new THREE.Vector3().copy(c.at).lerp(fd.multiplyScalar(40).add(c.eye), e)); cam.updateMatrix(); cam.updateMatrixWorld(true);
-    { const on = e < 0.85; this.g.mesh.visible = on; const pre = this.scene.getObjectByName('pre'); if (pre) pre.visible = on; } // through his eyes, his own head would fill the lens
-    const near = 0.5, t = near * Math.tan(27 * D), a = this.w / this.h; cam.projectionMatrix.makePerspective(-t * a, t * a, t, -t, near, 2400); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    // his body stays drawn: the lens sits just ahead of his visor, so arms, hands and shield plates show as in any first-person game
+    const near = 0.5 + (0.12 - 0.5) * c.fpp, t = near * Math.tan(27 * D), a = this.w / this.h; cam.projectionMatrix.makePerspective(-t * a, t * a, t, -t, near, 2400); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     (this.deck3!.userData.dome as THREE.Object3D).position.copy(cam.position);
   }
 

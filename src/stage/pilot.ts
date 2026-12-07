@@ -75,7 +75,7 @@ const STEP = [2.9, 4.8], AIR = [0.4, 0.5];
 /** Moves him over the deck in real time. Feet are planted in the world and only move when a step takes them: the hips are carried,
     the legs are solved to wherever the feet really are. Same conventions as walk.ts: feet in his own units, hips in the world's. */
 export class Gait {
-  x = 0; z = 0; yaw = YAW; vx = 0; vz = 0; private yawV = 0; y = 0; vy = 0; air = false; /** 1 standing, 0 in full stride. */ st = 1; jet = 0; crouch = 0; private squat = 0; private land = 0;
+  x = 0; z = 0; yaw = YAW; vx = 0; vz = 0; private yawV = 0; private turning = false; /* first person: small looks move the eyes, only a real turn moves the feet */ y = 0; vy = 0; air = false; /** 1 standing, 0 in full stride. */ st = 1; jet = 0; crouch = 0; private squat = 0; private land = 0;
   readonly exact: Partial<Pose> = {}; readonly sway: Partial<Pose> = {}; readonly bob: Partial<Pose> = {};
   onStep: (foot: 0 | 1) => void = () => {}; onLand: () => void = () => {}; private phase = 0; private cycling = false; private next: 0 | 1 = 0;
   private feet: Foot[] = [{ x: 0, z: 0, yaw: 0, y: 0 }, { x: 0, z: 0, yaw: 0, y: 0 }]; private sw: (Swing | null)[] = [null, null]; private pitch = [0, 0];
@@ -100,7 +100,7 @@ export class Gait {
     const want = Math.min(1, Math.hypot(ix, iz)), top = run ? RUN : WALK;
     // a heavy machine turns before it goes: speed waits for the body to face the way
     let face = 1; if (want > 0.05) { const goal = Math.atan2(ix, iz) / D, d = wrap(goal - this.yaw), top = mix(75, run ? 140 : 105, clamp(this.speed / WALK, 0, 1)) * (this.air ? 0.4 : 1), wantW = clamp(d * 5, -top, top); this.yawV += (wantW - this.yawV) * (1 - Math.exp(-dt * 6)); face = Math.max(0, Math.cos(wrap(goal - this.yaw) * D)) ** 3; }
-    else if (faceTo !== null && !this.air) { const d = wrap(faceTo - this.yaw); this.yawV += (clamp(d * 5, -75, 75) - this.yawV) * (1 - Math.exp(-dt * 6)); }
+    else if (faceTo !== null && !this.air && (Math.abs(wrap(faceTo - this.yaw)) > 25 || this.turning)) { const d = wrap(faceTo - this.yaw); this.turning = Math.abs(d) > 3; this.yawV += (clamp(d * 5, -75, 75) - this.yawV) * (1 - Math.exp(-dt * 6)); }
     else this.yawV *= Math.exp(-dt * 8);
     this.yaw = wrap(this.yaw + this.yawV * dt);
     const k = want > 0.05 ? (top * face) / Math.hypot(ix, iz) : 0, tx = ix * k * want, tz = iz * k * want, grip = this.air ? 0.6 : want > 0.05 ? (run ? 3.2 : 3) : 4;

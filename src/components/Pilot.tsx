@@ -59,7 +59,8 @@ export function PilotHud() {
     const hide = () => { if (document.hidden) clear(); };
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', clear); document.addEventListener('visibilitychange', hide);
     addEventListener('mousemove', look); addEventListener('mousedown', grab); document.addEventListener('pointerlockchange', lock);
-    let roll = 0, rollT = 0; const wheel = (e: WheelEvent) => { e.preventDefault(); e.stopPropagation(); const t = performance.now(); if (t - rollT > 300) roll = 0; rollT = t; roll += e.deltaMode ? e.deltaY * 40 : e.deltaY; if (Math.abs(roll) < 30) return; const first = roll < 0; roll = 0; if (first !== !!stage.pc.fppT) { stage.setView(first); setFirst(first); } }; // wheel up: through his eyes; down: back behind him document.addEventListener('wheel', wheel, { passive: false, capture: true }); // caught first, before the page's smooth scroller can swallow it
+    let roll = 0, rollT = 0; const wheel = (e: WheelEvent) => { e.preventDefault(); e.stopPropagation(); const t = performance.now(); if (t - rollT > 300) roll = 0; rollT = t; roll += e.deltaMode ? e.deltaY * 40 : e.deltaY; if (Math.abs(roll) < 30) return; const first = roll < 0; roll = 0; if (first !== !!stage.pc.fppT) { stage.setView(first); setFirst(first); } }; // wheel up: through his eyes; down: back behind him
+    document.addEventListener('wheel', wheel, { passive: false, capture: true }); // caught first, before the page's smooth scroller can swallow it
     return () => { clear(); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear); document.removeEventListener('visibilitychange', hide); removeEventListener('mousemove', look); removeEventListener('mousedown', grab); document.removeEventListener('pointerlockchange', lock); document.removeEventListener('wheel', wheel, { capture: true }); };
   }, [pilot, stage, touch]);
 
