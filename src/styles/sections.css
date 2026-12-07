@@ -257,8 +257,8 @@ body::after { content: ''; position: fixed; inset: 0; z-index: 95; background: v
 @media (max-height: 500px) { .pilot-go { margin-top: 8px; padding: 8px 14px; } .pilot-go-s { display: none; } }
 /* phones held sideways: little height, so the controls shrink and the action buttons sit in one row */
 @media (orientation: landscape) and (max-height: 500px) {
-  .pilot-acts { grid-template-columns: repeat(5, 46px); gap: 8px; bottom: max(14px, env(safe-area-inset-bottom)); }
-  .pilot-acts button { height: 46px; font-size: .6875rem; }
+  .pilot-acts { grid-template-columns: repeat(5, 52px); gap: 8px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .pilot-acts button { height: 52px; font-size: .71875rem; }
   .pilot-stick { width: 104px; height: 104px; bottom: max(14px, env(safe-area-inset-bottom)); } .pilot-stick span { width: 42px; height: 42px; }
   :is(.pilot-exit, .pilot-turn) { min-height: 36px; top: 10px; padding: 0 12px; font-size: .8125rem; } .pilot-turn { right: calc(var(--pad) + 124px); }
 }
