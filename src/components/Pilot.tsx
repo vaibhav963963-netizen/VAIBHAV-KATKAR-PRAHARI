@@ -13,8 +13,15 @@ export async function enterPilot() {
   if (await stage.enterPilot()) { holdScroll(true); root().classList.add('pilot'); setStage({ pilot: true }); } // the page keeps its scroll position underneath
   fade(false); busy = false;
 }
+type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void> };
+/** Phones: play sideways or upright. The browser can only hold the screen turned while it is full screen; where it can't (iPhone), it says so and the player turns the phone. */
+async function orient(land: boolean) {
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await (screen.orientation as Lockable).lock!(land ? 'landscape' : 'portrait'); return true; }
+  catch { return false; }
+}
+function unorient() { try { screen.orientation?.unlock?.(); } catch { /* nothing held */ } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); }
 export async function exitPilot() {
-  const { stage } = getStage(); if (!stage?.piloting || busy) return; busy = true;
+  const { stage } = getStage(); if (!stage?.piloting || busy) return; busy = true; unorient();
   if (document.pointerLockElement) document.exitPointerLock();
   fade(true); await wait(340);
   stage.exitPilot(); root().classList.remove('pilot'); setStage({ pilot: false }); holdScroll(false);
@@ -36,10 +43,10 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isConte
 
 /** The game layer: keys, mouse and touch in, a small guide out. Mounted only while flying. */
 export function PilotHud() {
-  const { pilot, stage } = useStage(), [locked, setLocked] = useState(false), [touch] = useState(() => typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches), [run, setRun] = useState(false), [first, setFirst] = useState(false), stick = useRef<HTMLDivElement>(null), knob = useRef<HTMLSpanElement>(null);
+  const { pilot, stage } = useStage(), [locked, setLocked] = useState(false), [touch] = useState(() => typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches), [run, setRun] = useState(false), [land, setLand] = useState(() => typeof window !== 'undefined' && innerWidth > innerHeight), [tip, setTip] = useState(''), [first, setFirst] = useState(false), stick = useRef<HTMLDivElement>(null), knob = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!pilot || !stage) return;
-    setFirst(false); const i = stage.input; i.auto = touch; if (touch) stage.resize();
+    setFirst(false); const turned = () => { setLand(innerWidth > innerHeight); setTimeout(() => stage.resize(), 200); }; addEventListener('resize', turned); const i = stage.input; i.auto = touch; if (touch) stage.resize();
     const held = new Set<string>(), apply = () => { i.mx = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); i.my = (held.has('f') ? 1 : 0) - (held.has('b') ? 1 : 0); i.run = held.has('run'); };
     const clear = () => { held.clear(); apply(); }; // focus lost: nothing stays pressed
     const down = (e: KeyboardEvent) => {
@@ -61,7 +68,7 @@ export function PilotHud() {
     addEventListener('mousemove', look); addEventListener('mousedown', grab); document.addEventListener('pointerlockchange', lock);
     let roll = 0, rollT = 0; const wheel = (e: WheelEvent) => { e.preventDefault(); e.stopPropagation(); const t = performance.now(); if (t - rollT > 300) roll = 0; rollT = t; roll += e.deltaMode ? e.deltaY * 40 : e.deltaY; if (Math.abs(roll) < 30) return; const first = roll < 0; roll = 0; if (first !== !!stage.pc.fppT) { stage.setView(first); setFirst(first); } }; // wheel up: through his eyes; down: back behind him
     document.addEventListener('wheel', wheel, { passive: false, capture: true }); // caught first, before the page's smooth scroller can swallow it
-    return () => { clear(); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear); document.removeEventListener('visibilitychange', hide); removeEventListener('mousemove', look); removeEventListener('mousedown', grab); document.removeEventListener('pointerlockchange', lock); document.removeEventListener('wheel', wheel, { capture: true }); };
+    return () => { removeEventListener('resize', turned); clear(); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear); document.removeEventListener('visibilitychange', hide); removeEventListener('mousemove', look); removeEventListener('mousedown', grab); document.removeEventListener('pointerlockchange', lock); document.removeEventListener('wheel', wheel, { capture: true }); };
   }, [pilot, stage, touch]);
 
   if (!pilot || !stage) return null;
@@ -76,6 +83,8 @@ export function PilotHud() {
       {touch && <div className="pilot-look" aria-hidden="true" {...pad} />}{/* first, so every control sits above it */}
       <p className="pilot-title kicker">Pilot mode <i aria-hidden="true">//</i> Prahari</p>
       <button type="button" className="pilot-exit" onClick={exitPilot}>Exit pilot mode</button>
+      {touch && <button type="button" className="pilot-turn" onClick={async () => { const next = !land; setLand(next); if (!(await orient(next))) { setTip(next ? 'Turn your phone sideways' : 'Turn your phone upright'); setTimeout(() => setTip(''), 2600); } setTimeout(() => stage.resize(), 350); }}>{land ? 'Portrait' : 'Landscape'}</button>}
+      {tip && <p className="pilot-hint">{tip}</p>}
       {touch ? (
         <>
           <div className="pilot-stick" ref={stick} aria-label="Move" onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); stickMove(e); }} onPointerMove={(e) => e.buttons && stickMove(e)} onPointerUp={stickEnd} onPointerCancel={stickEnd}><span ref={knob} /></div>
