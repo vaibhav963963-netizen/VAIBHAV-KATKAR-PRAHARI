@@ -36,10 +36,10 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isConte
 
 /** The game layer: keys, mouse and touch in, a small guide out. Mounted only while flying. */
 export function PilotHud() {
-  const { pilot, stage } = useStage(), [locked, setLocked] = useState(false), [touch] = useState(() => typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches), [run, setRun] = useState(false), stick = useRef<HTMLDivElement>(null), knob = useRef<HTMLSpanElement>(null);
+  const { pilot, stage } = useStage(), [locked, setLocked] = useState(false), [touch] = useState(() => typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches), [run, setRun] = useState(false), [first, setFirst] = useState(false), stick = useRef<HTMLDivElement>(null), knob = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!pilot || !stage) return;
-    const i = stage.input; i.auto = touch; if (touch) stage.resize();
+    setFirst(false); const i = stage.input; i.auto = touch; if (touch) stage.resize();
     const held = new Set<string>(), apply = () => { i.mx = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); i.my = (held.has('f') ? 1 : 0) - (held.has('b') ? 1 : 0); i.run = held.has('run'); };
     const clear = () => { held.clear(); apply(); }; // focus lost: nothing stays pressed
     const down = (e: KeyboardEvent) => {
@@ -52,15 +52,15 @@ export function PilotHud() {
       else if (e.code === 'Escape') { e.preventDefault(); exitPilot(); }
     };
     const up = (e: KeyboardEvent) => { const k = KEYS[e.code]; if (k) { held.delete(k); apply(); } if (e.code === 'Space') e.preventDefault(); };
-    const look = (e: MouseEvent) => { if (document.pointerLockElement || (e.buttons & 1 && !touch)) { i.lx += e.movementX; i.ly += e.movementY; } };
+    const look = (e: MouseEvent) => { if (document.pointerLockElement || (e.buttons & 1 && !touch)) { const cap = 60; i.lx += Math.max(-cap, Math.min(cap, e.movementX)); i.ly += Math.max(-cap, Math.min(cap, e.movementY)); /* browsers sometimes report one wild jump in pointer lock: it made the view shake */ } };
     const grab = (e: MouseEvent) => { if (e.button === 0 && !(e.target as HTMLElement).closest('.pilot-hud button') && !document.pointerLockElement) document.body.requestPointerLock?.()?.catch?.(() => {}); };
     // the browser takes Escape itself to free the pointer, so freeing it with the window still in front is the pilot saying Escape
     const lock = () => { const on = !!document.pointerLockElement; setLocked(on); if (!on && document.hasFocus() && getStage().stage?.piloting) exitPilot(); };
     const hide = () => { if (document.hidden) clear(); };
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('blur', clear); document.addEventListener('visibilitychange', hide);
     addEventListener('mousemove', look); addEventListener('mousedown', grab); document.addEventListener('pointerlockchange', lock);
-    const wheel = (e: WheelEvent) => e.preventDefault(); addEventListener('wheel', wheel, { passive: false });
-    return () => { clear(); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear); document.removeEventListener('visibilitychange', hide); removeEventListener('mousemove', look); removeEventListener('mousedown', grab); document.removeEventListener('pointerlockchange', lock); removeEventListener('wheel', wheel); };
+    let roll = 0, rollT = 0; const wheel = (e: WheelEvent) => { e.preventDefault(); e.stopPropagation(); const t = performance.now(); if (t - rollT > 300) roll = 0; rollT = t; roll += e.deltaMode ? e.deltaY * 40 : e.deltaY; if (Math.abs(roll) < 30) return; const first = roll < 0; roll = 0; if (first !== !!stage.pc.fppT) { stage.setView(first); setFirst(first); } }; // wheel up: through his eyes; down: back behind him document.addEventListener('wheel', wheel, { passive: false, capture: true }); // caught first, before the page's smooth scroller can swallow it
+    return () => { clear(); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', clear); document.removeEventListener('visibilitychange', hide); removeEventListener('mousemove', look); removeEventListener('mousedown', grab); document.removeEventListener('pointerlockchange', lock); document.removeEventListener('wheel', wheel, { capture: true }); };
   }, [pilot, stage, touch]);
 
   if (!pilot || !stage) return null;
@@ -83,6 +83,7 @@ export function PilotHud() {
             <button type="button" onClick={() => { i.jump = true; }}>Hop</button>
             <button type="button" onClick={() => { i.act = true; }}>Interact</button>
             <button type="button" onClick={() => { i.special = true; }}>Shield</button>
+            <button type="button" aria-pressed={first} onClick={() => { stage.setView(!first); setFirst(!first); }}>{first ? 'TPP' : 'FPP'}</button>
           </div>
         </>
       ) : (
@@ -91,6 +92,7 @@ export function PilotHud() {
           <ul className="pilot-keys" aria-label="Controls">
             <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>Move</li>
             <li><span><kbd>Mouse</kbd></span>Look</li>
+            <li><span><kbd>Wheel</kbd></span>{first ? 'First person' : 'Third person'}</li>
             <li><span><kbd>Shift</kbd></span>Run</li>
             <li><span><kbd>Space</kbd></span>Boost hop</li>
             <li><span><kbd>E</kbd></span>Interact</li>

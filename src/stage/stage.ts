@@ -23,14 +23,14 @@ export interface Marks { len: number; skills: [number, number]; works: [number, 
 export class Stage {
   readonly r: THREE.WebGLRenderer; readonly body = new Body(); g!: Guardian; readonly fx = new Effects(); readonly walk = new Walk(); readonly scan = new Scan(); readonly skills = new Bench(MAKERS); readonly works = new Bench(WORKS); readonly laser = new Laser(); readonly plat = new Platform();
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(); private sun = new THREE.OrthographicCamera(-12.5, 12.5, 12.5, -12.5, 1, 90); private shadowScene = new THREE.Scene(); private shadowRT: THREE.WebGLRenderTarget; private deck: THREE.Mesh;
-  private raf = 0; private prev = 0; private clock = 0; private w = 0; private h = 0; private ratio = 1; private ro: ResizeObserver; private trauma = 0; private gone = false;
+  private raf = 0; private prev = 0; private sdt = 1 / 60; private clock = 0; private w = 0; private h = 0; private ratio = 1; private ro: ResizeObserver; private trauma = 0; private gone = false;
   private words: HTMLElement | null = null; private lens = new THREE.Vector3(); private told = false; /** The person has turned into words. */ onProfile: (v: boolean) => void = () => {}; private base: PoseName = 'home';
   private mouse = { x: 0, y: 0, t: -99, on: false }; private frames: number[] = []; private checks = 0;
   /** Pilot mode: he is played, not scrolled. The deck is drawn live and a camera follows him. */
   readonly gait = new Gait(); piloting = false; private deck3: THREE.Group | null = null;
   /** What the pilot asks for. Movement and buttons are held states; look is pointer travel since the last frame. */
   readonly input = { mx: 0, my: 0, run: false, jump: false, act: false, special: false, lx: 0, ly: 0, /** touch: the camera swings in behind him by itself */ auto: false };
-  readonly pc = { yaw: 180, pitch: 13, at: new THREE.Vector3(), act: 0, shield: 0, still: 0 };
+  readonly pc = { yaw: 180, pitch: 13, yawT: 180, pitchT: 13, /** 0 behind him, 1 through his eyes */ fpp: 0, fppT: 0, eye: new THREE.Vector3(), fx: 0, fz: 0, fy: 8.4, at: new THREE.Vector3(), act: 0, shield: 0, still: 0 };
   private nozzles = Array.from({ length: 6 }, (_, i) => ({ p: new THREE.Vector3(), d: new THREE.Vector3(), s: i < 2 ? 0.8 : 1 }));
 
   constructor(readonly canvas: HTMLCanvasElement, private shell: HTMLElement, private opt: StageOptions) {
@@ -189,23 +189,24 @@ export class Stage {
     const G = this.gait, v = new THREE.Vector3(); G.place(this.walk.x, 0, this.walk.yaw);
     G.onStep = (i) => { this.g.joints[i ? 'footR' : 'footL'].getWorldPosition(v); this.fx.scuff(v); };
     G.onLand = () => { this.g.joints.footL.getWorldPosition(v); this.fx.burst(v, 0.45); this.trauma = Math.max(this.trauma, 0.42); this.opt.onCue?.('impact'); };
-    Object.assign(this.input, { mx: 0, my: 0, run: false, jump: false, act: false, special: false, lx: 0, ly: 0 }); Object.assign(this.pc, { yaw: this.walk.yaw, pitch: 9, act: 0, shield: 0 }); /* the camera starts in front, as on the page; W turns him round to the mountains */ this.pc.at.set(G.x, 8.4, G.z); this.guardK = 0;
+    Object.assign(this.input, { mx: 0, my: 0, run: false, jump: false, act: false, special: false, lx: 0, ly: 0 }); Object.assign(this.pc, { yaw: this.walk.yaw, pitch: 9, yawT: this.walk.yaw, pitchT: 9, fx: G.x, fz: G.z, fy: 8.4, act: 0, shield: 0 }); /* the camera starts in front, as on the page; W turns him round to the mountains */ this.pc.at.set(G.x, 8.4, G.z); this.guardK = 0;
     this.body.pose = 'home'; this.shell.style.transform = ''; this.g.reset(); this.resize(); this.start(); return true;
   }
   /** Back to the page: the picture, his place in the story, the one camera. */
   exitPilot() {
     if (!this.piloting) return; this.piloting = false; if (this.deck3) this.scene.remove(this.deck3); const img = (this.img ??= this.shell.querySelector('img')); if (img) img.style.visibility = '';
-    this.g.panel.k.fill(0); this.body.pose = this.base; this.body.feet = null; this.g.reset(); this.fx.clear(); this.trauma = 0; this.shell.style.transform = '';
+    { const pre = this.scene.getObjectByName('pre'); if (pre) pre.visible = true; } this.g.mesh.visible = true; this.pc.fpp = this.pc.fppT = 0; this.g.panel.k.fill(0); this.body.pose = this.base; this.body.feet = null; this.g.reset(); this.fx.clear(); this.trauma = 0; this.shell.style.transform = '';
     this.cam.position.set(...CAM); this.cam.quaternion.identity(); this.cam.updateMatrix(); this.cam.updateMatrixWorld(); this.blur = -1; this.resize(); // camera() puts the lens back on the next frame
     if (this.raf) this.frame(0.001); else this.start();
   }
   /** One step of play: the pilot's input, in the camera's frame, becomes where he goes and what he does. */
   private play(dt: number) {
     const i = this.input, c = this.pc, b = this.body, G = this.gait;
-    c.still = i.lx || i.ly ? 0 : c.still + dt; c.yaw = wrap(c.yaw - i.lx * 0.16); c.pitch = clamp(c.pitch + i.ly * 0.12, -4, 40); i.lx = i.ly = 0;
-    if (i.auto && c.still > 1.2 && G.speed > 1) c.yaw = wrap(c.yaw + wrap(G.yaw + 180 - c.yaw) * (1 - Math.exp(-dt * 0.9 * Math.min(1, G.speed / WALK)))); // on a phone the camera drifts round behind him while he walks
+    c.still = i.lx || i.ly ? 0 : c.still + dt; const sens = c.fppT ? 0.07 : 0.1; c.yawT = wrap(c.yawT - i.lx * sens); c.pitchT = clamp(c.pitchT + i.ly * sens * 0.75, c.fppT ? -35 : 2, c.fppT ? 45 : 32); c.fpp += (c.fppT - c.fpp) * (1 - Math.exp(-dt * 7)); i.lx = i.ly = 0;
+    if (i.auto && c.still > 1.2 && G.speed > 1) c.yawT = wrap(c.yawT + wrap(G.yaw + 180 - c.yawT) * (1 - Math.exp(-dt * 0.9 * Math.min(1, G.speed / WALK)))); // on a phone the camera drifts round behind him while he walks
+    { const q = 1 - Math.exp(-dt * 22); c.yaw = wrap(c.yaw + wrap(c.yawT - c.yaw) * q); c.pitch += (c.pitchT - c.pitch) * q; } // the look eases, so a jumpy mouse never shakes the view
     const s = Math.sin(c.yaw * D), k = Math.cos(c.yaw * D), n = Math.max(1, Math.hypot(i.mx, i.my)); // the camera looks along -(s, k): that is forward, and (k, -s) is its right
-    G.update(dt, (-s * i.my + k * i.mx) / n, (-k * i.my - s * i.mx) / n, i.run);
+    G.update(dt, (-s * i.my + k * i.mx) / n, (-k * i.my - s * i.mx) / n, i.run, c.fppT ? wrap(c.yaw + 180) : null);
     if (i.jump) { i.jump = false; G.hop(); }
     if (i.act) { i.act = false; if (c.act <= 0) c.act = 1.9; }
     if (i.special) { i.special = false; c.shield = c.shield > 0.6 ? 0.6 : 3.4; }
@@ -225,14 +226,19 @@ export class Stage {
       o.copy(b.c).multiply(m).applyQuaternion(q); P.to[n].compose(new THREE.Vector3(x, y, z).sub(o), q, m); P.via[n].set(G.x + Math.sin(a) * 2, G.y + 15, G.z + Math.cos(a) * 2);
     }
   }
+  /** Mouse wheel or the View button: behind him (third person) or through his eyes (first person). */
+  setView(first: boolean) { if (first && !this.pc.fppT) this.pc.eye.copy(this.g.headWorld); this.pc.fppT = first ? 1 : 0; }
   /** His head follows the camera: he looks where the pilot looks. */
-  private pilotLook() { const c = this.pc, h = this.g.headWorld, cp = Math.cos(c.pitch * D); return this.toward(c.at.x - Math.sin(c.yaw * D) * cp * 40 - h.x, c.at.y - Math.sin(c.pitch * D) * 40 + 4 - h.y, c.at.z - Math.cos(c.yaw * D) * cp * 40 - h.z); }
+  private pilotLook() { const c = this.pc, h = this.g.headWorld, cp = Math.cos(c.pitch * D), r = this.toward(c.at.x - Math.sin(c.yaw * D) * cp * 40 - h.x, c.at.y - Math.sin(c.pitch * D) * 40 + 4 - h.y, c.at.z - Math.cos(c.yaw * D) * cp * 40 - h.z), x = ((r.x % 360) + 540) % 360 - 180, k = clamp((70 - Math.abs(x)) / 40, 0, 1) * 0.45; return { x: x * k, y: r.y * k }; } // only a glance, and only toward what's ahead: turning the camera never swings his body
   /** Behind him and a little above, following his hips with some lag, turned by the pilot. Never under the deck. */
   private pilotCam(dt: number) {
-    const c = this.pc, G = this.gait, k = 1 - Math.exp(-dt * 7), cam = this.cam, cp = Math.cos(c.pitch * D), dist = 23 * clamp(0.78 * this.h / this.w, 1, 1.75); // a tall screen sees less across: step back so he and the deck still fit
-    c.at.x += (G.x - c.at.x) * k; c.at.z += (G.z - c.at.z) * k; c.at.y += (8.4 + G.y * 0.7 - c.at.y) * (1 - Math.exp(-dt * 5));
-    cam.position.set(c.at.x + Math.sin(c.yaw * D) * cp * dist, Math.max(1.6, c.at.y + Math.sin(c.pitch * D) * dist), c.at.z + Math.cos(c.yaw * D) * cp * dist);
-    cam.lookAt(c.at); cam.updateMatrix(); cam.updateMatrixWorld(true);
+    const c = this.pc, G = this.gait, cam = this.cam, cp = Math.cos(c.pitch * D), dist = 23 * clamp(0.78 * this.h / this.w, 1, 1.75); // a tall screen sees less across: step back so he and the deck still fit
+    c.at.x = G.x; c.at.z = G.z; c.at.y += (8.4 + G.y * 0.7 - c.at.y) * (1 - Math.exp(-dt * 4)); // locked to his hips on the deck: the world no longer swings behind him
+    const tp = Math.max(c.pitch, 2) * D, tcp = Math.cos(tp), h = this.g.headWorld, fd = new THREE.Vector3(-Math.sin(c.yaw * D) * cp, -Math.sin(c.pitch * D), -Math.cos(c.yaw * D) * cp);
+    const ke = 1 - Math.exp(-dt * 20); c.eye.x += (h.x - Math.sin(c.yaw * D) * 1.1 - c.eye.x) * ke; c.eye.y += (h.y + 0.5 - c.eye.y) * (1 - Math.exp(-dt * 8)); c.eye.z += (h.z - Math.cos(c.yaw * D) * 1.1 - c.eye.z) * ke; // just ahead of his visor, steadied against the stride
+    const third = new THREE.Vector3(c.at.x + Math.sin(c.yaw * D) * tcp * dist, Math.max(1.6, c.at.y + Math.sin(tp) * dist), c.at.z + Math.cos(c.yaw * D) * tcp * dist), e = c.fpp * c.fpp * (3 - 2 * c.fpp);
+    cam.position.lerpVectors(third, c.eye, e); cam.lookAt(new THREE.Vector3().copy(c.at).lerp(fd.multiplyScalar(40).add(c.eye), e)); cam.updateMatrix(); cam.updateMatrixWorld(true);
+    { const on = e < 0.85; this.g.mesh.visible = on; const pre = this.scene.getObjectByName('pre'); if (pre) pre.visible = on; } // through his eyes, his own head would fill the lens
     const near = 0.5, t = near * Math.tan(27 * D), a = this.w / this.h; cam.projectionMatrix.makePerspective(-t * a, t * a, t, -t, near, 2400); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     (this.deck3!.userData.dome as THREE.Object3D).position.copy(cam.position);
   }
@@ -289,7 +295,7 @@ export class Stage {
     d.position.x = t.x - SUN.x * (L + 11); d.position.z = t.z - SUN.z * (L + 11); d.scale.set(38, 1, 30); (d.material as THREE.RawShaderMaterial).uniforms.uLift.value = Math.min(7, t.y * 0.35);
   }
 
-  start() { if (this.raf || this.gone || !this.g) return; if (Math.abs(this.raw - this.y) > 1.2) this.y = this.raw; /* he was out of sight */ this.prev = 0; this.frames = []; const loop = (n: number) => { this.raf = requestAnimationFrame(loop); const dt = this.prev ? clamp((n - this.prev) / 1000, 0, 0.05) : 0.008; if (this.prev) this.pace(n - this.prev); this.prev = n; this.frame(dt); }; this.raf = requestAnimationFrame(loop); }
+  start() { if (this.raf || this.gone || !this.g) return; if (Math.abs(this.raw - this.y) > 1.2) this.y = this.raw; /* he was out of sight */ this.prev = 0; this.frames = []; const loop = (n: number) => { this.raf = requestAnimationFrame(loop); const raw = this.prev ? clamp((n - this.prev) / 1000, 0, 0.05) : 0.008, dt = (this.sdt = this.prev ? this.sdt + (raw - this.sdt) * (Math.abs(raw - this.sdt) > 0.02 ? 1 : 0.25) : raw); /* rAF timing wobbles: smoothed, so motion doesn't judder */ if (this.prev) this.pace(n - this.prev); this.prev = n; this.frame(dt); }; this.raf = requestAnimationFrame(loop); }
   pause() { cancelAnimationFrame(this.raf); this.raf = 0; this.opt.onBeam?.(0, false, false, false); this.zoom = 0; this.zooming = false; this.shell.style.transform = ''; }
   get running() { return !!this.raf; }
   /** Smooth first, sharp second: if frames miss this display's own rhythm, give up a tenth of the pixels per side, and never more than a quarter. */
