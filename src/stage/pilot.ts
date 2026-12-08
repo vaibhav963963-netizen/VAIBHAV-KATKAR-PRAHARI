@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SCALE, type Pose } from './guardian';
 import { FILM, u } from './material';
 import { STANCE, YAW } from './motion';
+import { sign } from './gallery';
 
 const D = Math.PI / 180, clamp = THREE.MathUtils.clamp, mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
@@ -51,6 +52,39 @@ void main() { vec3 n = normalize(vD); float x = atan(n.x, -n.z) / 6.2831853 + .5
   o = vec4(mix(c, mix(hz, hz * .7, clamp((.47 - v) * 9., 0., 1.)), smoothstep(.476, .462, v)), 1.); }`,
 });
 
+/* ---------------- the range: real mountains in front of the panorama's soft ones, sharp at any size ---------------- */
+const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
+const ridged = (x: number, y: number) => { let a = 0.55, s = 0, w = 1; for (let o = 0; o < 6; o++) { const n = 1 - Math.abs(vnoise(x, y) * 2 - 1), r = n * n * w; s += r * a; w = clamp(r * 1.6, 0, 1); x = x * 2.03 + 11.3; y = y * 2.03 + 7.1; a *= 0.5; } return s; };
+/** Height of the range at an azimuth (radians, 0 = straight out over the far kerb) and a distance from the viewer. */
+export function ground(az: number, r: number) {
+  const A = az / D, edge = ss(A, -88, -62) * (1 - ss(A, 38, 60)), far = ss(r, 430, 900), peaks = ridged(A * 0.055, r * 0.0045) * (0.35 + 0.65 * vnoise(A * 0.02 + 3, 1.7));
+  const shelf = ss(r, 400, 520) * 34; // the foothill the sign stands on
+  return -70 + edge * (shelf + far * peaks * 330 + vnoise(A * 0.3, r * 0.02) * 14 * far);
+}
+const rangeMaterial = () => new THREE.RawShaderMaterial({
+  glslVersion: THREE.GLSL3, uniforms: { uSH: u.uSH, uSun: u.uSun, uSunCol: u.uSunCol, uExposure: u.uExposure },
+  vertexShader: `precision highp float; in vec3 position, normal; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; out vec3 vN, vL; void main() { vN = normal; vL = position; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }`,
+  fragmentShader: `precision highp float; in vec3 vN, vL; ${LIGHT} out vec4 o;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() { vec3 n = normalize(vN); float d = length(vL.xz), y = vL.y, g = h(floor(vL.xz * .35));
+  float snow = smoothstep(.55, .8, n.y) * smoothstep(60., 140., y + g * 30.); // snow only where it can lie: high, and not on the cliffs
+  vec3 rock = mix(vec3(.13, .125, .12), vec3(.2, .19, .17), g), a = mix(rock, vec3(.78, .8, .83), snow);
+  vec3 c = shade(a, n, 1.), haze = vec3(.56, .62, .69);
+  float f = clamp(1. - exp(-(d - 380.) / 1300.), 0., .7) + smoothstep(-20., -70., y) * .8; // air between, and the mist the base stands in
+  o = vec4(mix(c, haze, clamp(f, 0., 1.)), 1.); }`,
+});
+function range() {
+  const cols = 300, rows = 90, P: number[] = [], I: number[] = [];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+    const az = (-90 + (i / cols) * 152) * D, r = 400 + (j / rows) ** 1.4 * 600; P.push(Math.sin(az) * r, ground(az, r), -Math.cos(az) * r);
+  }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + cols + 1; I.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, rangeMaterial()); m.renderOrder = -2.8; m.frustumCulled = false; return m;
+}
+
 /** The deck: one round platform, its kerb and rail running all the way round, and the sky. Built once on first use. */
 export function world(sky: THREE.Texture) {
   const g = new THREE.Group(), R = RADIUS + 6;
@@ -59,7 +93,7 @@ export function world(sky: THREE.Texture) {
   const posts = 72; for (let n = 0; n < posts; n++) { const a = (n / posts) * Math.PI * 2; steel.push(new THREE.BoxGeometry(0.07, 1.25, 0.07).translate(Math.sin(a) * (R + 0.45), 1.1, Math.cos(a) * (R + 0.45))); }
   for (const y of [1.15, 1.72]) steel.push(new THREE.TorusGeometry(R + 0.45, 0.045, 6, 200).rotateX(Math.PI / 2).translate(0, y, 0));
   const k = new THREE.Mesh(mergeGeometries(kerb.map((b) => b.toNonIndexed())), solidMaterial(0.2)), s = new THREE.Mesh(mergeGeometries(steel.map((b) => b.toNonIndexed())), solidMaterial(0.11)); k.renderOrder = s.renderOrder = -2;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), skyMaterial(sky)); dome.renderOrder = -3; dome.frustumCulled = false;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), skyMaterial(sky)); dome.renderOrder = -3; dome.frustumCulled = false; dome.add(range(), sign(ground));
   g.add(dome, floor, k, s); g.userData.dome = dome; return g;
 }
 

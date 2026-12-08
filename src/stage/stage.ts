@@ -13,6 +13,7 @@ import { letters, Scan, T } from './scan';
 import { CAM, crop, frameFor } from './view';
 import { Walk } from './walk';
 import { Gait, WALK, world } from './pilot';
+import { Gallery } from './gallery';
 
 export interface StageOptions { reduced: boolean; onProgress(f: number): void; onCue?(c: Cue | 'start'): void; onEnd?(): void; /** The laser, with every picture: see beamSound. */ onBeam?(power: number, burning: boolean, made: boolean, palm: boolean): void }
 const { clamp, lerp } = THREE.MathUtils, D = Math.PI / 180, wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180;
@@ -27,7 +28,7 @@ export class Stage {
   private words: HTMLElement | null = null; private lens = new THREE.Vector3(); private told = false; /** The person has turned into words. */ onProfile: (v: boolean) => void = () => {}; private base: PoseName = 'home';
   private mouse = { x: 0, y: 0, t: -99, on: false }; private frames: number[] = []; private checks = 0;
   /** Pilot mode: he is played, not scrolled. The deck is drawn live and a camera follows him. */
-  readonly gait = new Gait(); piloting = false; private deck3: THREE.Group | null = null;
+  readonly gait = new Gait(); private gallery = new Gallery(); piloting = false; private deck3: THREE.Group | null = null;
   /** What the pilot asks for. Movement and buttons are held states; look is pointer travel since the last frame. */
   readonly input = { mx: 0, my: 0, run: false, jump: false, act: false, special: false, lx: 0, ly: 0, /** touch: the camera swings in behind him by itself */ auto: false };
   readonly pc = { yaw: 180, pitch: 13, yawT: 180, pitchT: 13, /** 0 behind him, 1 through his eyes */ fpp: 0, fppT: 0, eye: new THREE.Vector3(), fx: 0, fz: 0, fy: 8.4, at: new THREE.Vector3(), act: 0, shield: 0, still: 0 };
@@ -183,7 +184,7 @@ export class Stage {
   /** Into pilot mode: the live deck takes the picture's place and the camera goes behind him. Resolves false if he is busy landing. */
   async enterPilot() {
     if (!this.g || this.piloting || this.body.t >= 0) return false;
-    if (!this.deck3) { const t = await new THREE.TextureLoader().loadAsync('/models/around.webp'); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; this.deck3 = world(t); }
+    if (!this.deck3) { const t = await new THREE.TextureLoader().loadAsync('/models/around.webp'); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; this.deck3 = world(t); this.gallery.load(); this.deck3.add(this.gallery.group); }
     this.piloting = true; this.scene.add(this.deck3); const img = (this.img ??= this.shell.querySelector('img')); if (img) img.style.visibility = 'hidden';
     this.on = { skills: false, works: false }; this.g.panel.k.fill(0); this.sc.t = 0; this.sc.up = false; this.summon = false; document.documentElement.classList.remove('screen-up'); this.g.tool = 0; this.chosen = -1;
     const G = this.gait, v = new THREE.Vector3(); G.place(this.walk.x, 0, this.walk.yaw);
@@ -269,7 +270,7 @@ export class Stage {
       if (i < 2) n.p.set(0, -2.1, -0.64); else if (i < 4) n.p.set(0.25 * s, -0.2, -0.55); else n.p.set(-0.12, -0.42, 0);
       j.localToWorld(n.p); if (i < 4) n.d.set(0, -1, 0).transformDirection(j.matrixWorld); else n.d.set(0.16 * s, -1, 0.05).normalize(); n.s = i < 2 ? 0.75 : i < 4 ? 0.95 : 0.5 * clamp((SLAM - b.t) * 9, 0, 1);
     }
-    this.fx.flight(dt, b.t >= 0 ? jet * clamp((HIT + 0.15 - b.t) * 5, 0, 1) : this.piloting ? G.jet : 0, this.nozzles, g.at); this.fx.update(dt); this.lens.set(-0.2, -0.4, -0.02); J.handL.localToWorld(this.lens); { const v = this.view; this.scan.update(dt, this.lens, this.canvas.height / (v.y1 - v.y0)); }
+    this.fx.flight(dt, b.t >= 0 ? jet * clamp((HIT + 0.15 - b.t) * 5, 0, 1) : this.piloting ? G.jet : 0, this.nozzles, g.at); this.fx.update(dt); if (this.piloting) this.gallery.update(dt, G.x, G.z); this.lens.set(-0.2, -0.4, -0.02); J.handL.localToWorld(this.lens); { const v = this.view; this.scan.update(dt, this.lens, this.canvas.height / (v.y1 - v.y0)); }
     this.make(dt); if (this.piloting) this.pilotCam(dt); else this.camera(); this.shadow(); const r = this.r; r.setRenderTarget(null); r.clear(); r.render(this.scene, this.cam); r.info.reset();
     // the blow moves picture and machine together, so they can never slide apart
     this.trauma = Math.max(0, this.trauma - dt * 1.25); const k = this.trauma ** 2, t = this.clock;
